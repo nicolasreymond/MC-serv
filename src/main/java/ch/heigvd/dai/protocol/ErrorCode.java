@@ -6,7 +6,10 @@ public enum ErrorCode {
   NOT_FOUND(2),
   INVALID_BMP(3),
   BANK_EMPTY(4),
-  UNKNOWN_COMMAND(5);
+  FILE_SIZE(5),
+  FORBIDDEN_NAME(6),
+  INVALID_GRID(7),
+  UNKNOWN_COMMAND(8);
 
   private final int code;
 

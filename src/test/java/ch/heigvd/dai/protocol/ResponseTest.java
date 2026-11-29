@@ -19,6 +19,6 @@ class ResponseTest {
   @Test
   void errorUsesTheCodeFromErrorCode() {
     assertEquals("ERROR 1\n", Response.error(ErrorCode.NAME_TAKEN));
-    assertEquals("ERROR 5\n", Response.error(ErrorCode.UNKNOWN_COMMAND));
+    assertEquals("ERROR 8\n", Response.error(ErrorCode.UNKNOWN_COMMAND));
   }
 }
