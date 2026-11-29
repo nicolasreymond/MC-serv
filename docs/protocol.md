@@ -34,9 +34,23 @@ notion of ownership or authentication, by design (see
   closes the connection when done; there is no explicit `QUIT` command
   (closing the socket is enough, same reasoning as SMS: a crashed
   client looks the same as one that quit cleanly).
-- Unknown commands, or a command that cannot be parsed, get `ERROR 5`.
+- Unknown commands, or a command that cannot be parsed, get `ERROR 7`.
 
 ## 3. Messages
+
+### Notes and Constraints
+- **File size** A reasonable file size limit of 20MB must be applied 
+to uploaded files.
+- **Binary drain** If a client uploads a file with an argument <size>, 
+and the file already exists (ERROR 1), or tries MOSAIC on an empty bank 
+(ERROR 4), the server must still read and ignore the <size> bytes before 
+sending its ERROR response and waiting for the next command. Otherwise, 
+the server will read the BMP binary as a text command and desynchronize 
+everything.
+- **Naming convention** Because files that are uploaded can be 
+downloaded locally, their names must exclude spaces, slashes, 
+backslashes or dots. When using punctuation, hyphens and underscores 
+are to be preferred. 
 
 ### `LIST`
 
@@ -67,10 +81,14 @@ OK\n
 ```
 
 Errors:
-- `ERROR 1\n` — a tile named `<name>` already exists in the bank.
+- `ERROR 1\n` — a tile named `<name>` already exists in the bank 
+(message sent at the wrong time).
 - `ERROR 3\n` — the payload is not a valid BMP file (bad signature,
   compressed, unsupported bit depth, etc. — same checks as PW1's
   `BmpImage.readFrom`).
+- `ERROR 5\n` — the size argument exceeds 20MB.
+- `ERROR 6\n` — the file name is unconventional.
+
 
 ### `DOWNLOAD <name>`
 
@@ -127,7 +145,9 @@ OK <size>\n
 
 Errors:
 - `ERROR 3\n` — the target image is not a valid BMP.
-- `ERROR 4\n` — the bank is empty (nothing to build a mosaic from).
+- `ERROR 4\n` — the bank is empty, nothing to build a mosaic from (message 
+sent at the wrong time).
+- `ERROR 5\n` — the size argument exceeds 20MB.
 
 ### Error codes summary
 
@@ -137,7 +157,11 @@ Errors:
 | `ERROR 2` | Tile not found | `DOWNLOAD`, `REMOVE` |
 | `ERROR 3` | Invalid BMP payload | `UPLOAD`, `MOSAIC` |
 | `ERROR 4` | Bank is empty | `MOSAIC` |
-| `ERROR 5` | Unknown or malformed command | any |
+| `ERROR 5` | File size limit | `UPLOAD`, `MOSAIC` |
+| `ERROR 6` | Unconventional name | `UPLOAD` |
+| `ERROR 7` | Unknown command | any |
+
+
 
 ## 4. Examples
 
@@ -156,8 +180,8 @@ Client A                         Server                         Client B
    |                                  |<--- MOSAIC 20 15 360054 ------|
    |                                  |          <360054 bytes>       |
    |                                  |--- OK 360054\n<...> --------->|
-   |<-------------- LIST -------------|                               |
-   |--- OK 2\nforest ...\nabstract ...|                               |
+   |-------------- LIST ------------->|                               |
+   |<-- OK 2\nforest ...\nabstract ...|                               |
 ```
 
 Client A sees `abstract` in the bank right after client B uploaded it,
@@ -187,6 +211,13 @@ Client A                         Server
 
 ## 5. Design decisions
 
+- **TCP over UDP** BMP payloads are large binary data where the loss or 
+reordering of a single byte corrupts the entire image, and far exceeds 
+the size of a UDP datagram; TCP guarantees the reliability and order of 
+the flow.
+- **File size limit** The maximum size of 20MB is applied to any file 
+that is uploaded to a server, so as to keep the memory usage to a 
+minimum.
 - **No authentication / ownership.** The grading rubric does not score
   security, and the course's own SMS model has no notion of permissions
   either (`JOIN` only picks a name, it doesn't protect anything). Adding
