@@ -86,6 +86,37 @@ class TileClientTest {
   }
 
   @Test
+  void uploadRejectsForbiddenNamesWithoutSending() {
+    TileClient client = clientReplying("");
+    for (String name : new String[] {"forest.bmp", "a/b", "a\\b", ""}) {
+      assertThrows(IllegalArgumentException.class, () -> client.upload(name, BMP), name);
+    }
+    assertEquals(0, sent.size());
+  }
+
+  @Test
+  void uploadAcceptsHyphensAndUnderscores() throws IOException {
+    clientReplying("OK\n").upload("dark-forest_2", BMP);
+  }
+
+  @Test
+  void tooLargePayloadIsRejectedWithoutSending() {
+    TileClient client = clientReplying("");
+    byte[] big = new byte[TileClient.MAX_PAYLOAD_BYTES + 1];
+    assertThrows(IllegalArgumentException.class, () -> client.upload("big", big));
+    assertThrows(IllegalArgumentException.class, () -> client.mosaic(2, 2, big));
+    assertEquals(0, sent.size());
+  }
+
+  @Test
+  void invalidGridThrowsInvalidGrid() {
+    TileClient client = clientReplying("ERROR 7\n");
+    ServerErrorException e =
+        assertThrows(ServerErrorException.class, () -> client.mosaic(5000, 5000, BMP));
+    assertEquals(ErrorCode.INVALID_GRID, e.errorCode());
+  }
+
+  @Test
   void downloadReadsExactPayload() throws IOException {
     TileClient client = clientReplying(concat("OK 7\n".getBytes(StandardCharsets.UTF_8), BMP));
 

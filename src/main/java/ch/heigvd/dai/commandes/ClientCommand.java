@@ -156,6 +156,9 @@ public class ClientCommand implements Callable<Integer> {
       case NOT_FOUND -> "aucune tuile de ce nom dans la banque.";
       case INVALID_BMP -> "le fichier n'est pas un BMP valide.";
       case BANK_EMPTY -> "la banque est vide, impossible de construire une mosaique.";
+      case FILE_SIZE -> "le fichier depasse la taille maximale (20 Mo).";
+      case FORBIDDEN_NAME -> "nom de tuile refuse (ni espace, ni '/', ni '\\', ni '.').";
+      case INVALID_GRID -> "la grille est plus grande que l'image cible.";
       case UNKNOWN_COMMAND -> "le serveur n'a pas compris la commande.";
     };
   }

@@ -77,6 +77,15 @@ class ClientCommandTest {
   }
 
   @Test
+  void newErrorCodesHaveReadableMessages() throws IOException {
+    Path target = dir.resolve("target.bmp");
+    Files.write(target, new byte[] {'B', 'M'});
+    String out = run("mosaic 9999 9999 " + target + " " + dir.resolve("out.bmp") + "\n",
+        "ERROR 7\n");
+    assertTrue(out.contains("la grille est plus grande que l'image cible"));
+  }
+
+  @Test
   void missingLocalFileDoesNotTouchServer() throws IOException {
     String out = run("upload " + dir.resolve("nope.bmp") + "\n", "");
     assertTrue(out.contains("impossible de lire"));

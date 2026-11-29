@@ -27,6 +27,13 @@ public class TileClient implements AutoCloseable {
   /** Port par defaut du protocole (docs/protocol.md section 2). */
   public static final int DEFAULT_PORT = 7000;
 
+  /**
+   * Taille maximale d'un payload envoye (UPLOAD, MOSAIC) : "20MB" dans la spec.
+   * On prend la lecture la plus stricte (20 000 000 octets) pour ne jamais
+   * envoyer un fichier que le serveur refuserait avec ERROR 5.
+   */
+  public static final int MAX_PAYLOAD_BYTES = 20_000_000;
+
   /** Garde-fou : une ligne de reponse plus longue est consideree illisible. */
   private static final int MAX_LINE_BYTES = 8192;
 
@@ -73,6 +80,7 @@ public class TileClient implements AutoCloseable {
   /** UPLOAD : envoie une tuile BMP sous le nom donne. */
   public void upload(String name, byte[] bmp) throws IOException {
     checkName(name);
+    checkPayloadSize(bmp);
     sendLine("UPLOAD " + name + " " + bmp.length, bmp);
     expectOk();
   }
@@ -101,6 +109,7 @@ public class TileClient implements AutoCloseable {
     if (cols <= 0 || rows <= 0) {
       throw new IllegalArgumentException("cols et rows doivent etre > 0");
     }
+    checkPayloadSize(target);
     sendLine("MOSAIC " + cols + " " + rows + " " + target.length, target);
     return readPayload(expectOk());
   }
@@ -210,11 +219,21 @@ public class TileClient implements AutoCloseable {
     throw new IOException("Ligne de LIST illisible : \"" + line + "\"");
   }
 
-  /** Un nom de tuile est un seul mot : il est separe des arguments par des espaces. */
+  /**
+   * Convention de nommage de la spec : ni espace, ni '/', ni '\\', ni '.'
+   * (le nom sert de nom de fichier au telechargement).
+   */
   private static void checkName(String name) {
-    if (name == null || name.isEmpty() || !name.matches("\\S+")) {
-      throw new IllegalArgumentException("Nom de tuile invalide (un seul mot, sans espace) : \""
-          + name + "\"");
+    if (name == null || !name.matches("[^\\s/\\\\.]+")) {
+      throw new IllegalArgumentException(
+          "Nom de tuile invalide (ni espace, ni '/', ni '\\', ni '.') : \"" + name + "\"");
+    }
+  }
+
+  private static void checkPayloadSize(byte[] payload) {
+    if (payload.length > MAX_PAYLOAD_BYTES) {
+      throw new IllegalArgumentException("Fichier trop gros (" + payload.length
+          + " octets, maximum " + MAX_PAYLOAD_BYTES + ")");
     }
   }
 }
