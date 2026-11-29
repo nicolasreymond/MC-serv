@@ -1,5 +1,8 @@
 # Build stage
-FROM docker.io/library/maven:3.9-eclipse-temurin-25 AS build
+# Le jar est independant de l'architecture : on le compile une seule fois sur
+# la plateforme du builder (pas d'emulation QEMU pour Maven), puis on le copie
+# dans l'image runtime de chaque architecture cible (amd64, arm64).
+FROM --platform=$BUILDPLATFORM docker.io/library/maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /build
 COPY pom.xml .
 COPY src ./src
