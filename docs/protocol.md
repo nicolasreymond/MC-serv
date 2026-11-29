@@ -34,18 +34,17 @@ notion of ownership or authentication, by design (see
   closes the connection when done; there is no explicit `QUIT` command
   (closing the socket is enough, same reasoning as SMS: a crashed
   client looks the same as one that quit cleanly).
-- Unknown commands, or a command that cannot be parsed, get `ERROR 7`.
+- Unknown commands, or a command that cannot be parsed, get `ERROR 8`.
 
 ## 3. Messages
 
 ### Notes and Constraints
-- **File size** A reasonable file size limit of 20MB must be applied 
-to uploaded files.
-- **Binary drain** If a client uploads a file with an argument <size>, 
-and the file already exists (ERROR 1), or tries MOSAIC on an empty bank 
-(ERROR 4), the server must still read and ignore the <size> bytes before 
-sending its ERROR response and waiting for the next command. Otherwise, 
-the server will read the BMP binary as a text command and desynchronize 
+- **File size** A reasonable file size limit of 20MB (20Mo) must be 
+applied to uploaded files.
+- **Binary drain** Whenever UPLOAD or MOSAIC raise an error, the server 
+must still read and ignore the <size> bytes before sending its ERROR 
+response and waiting for the next command. Otherwise, the server will 
+read the BMP binary payload as a text command and desynchronize 
 everything.
 - **Naming convention** Because files that are uploaded can be 
 downloaded locally, their names must exclude spaces, slashes, 
@@ -153,8 +152,8 @@ Errors:
 - `ERROR 4\n` — the bank is empty, nothing to build a mosaic from (message 
 sent at the wrong time).
 - `ERROR 5\n` — the size argument exceeds 20MB.
-- Note: if <cols> is larger than the target image width, or <rows> is larger 
-than the target image height, then `ERROR 7\n` is raised.
+- `ERROR 7\n` — <cols> is larger than the target image width or <rows> is 
+larger than the target image height.
 
 ### Error codes summary
 
@@ -166,7 +165,8 @@ than the target image height, then `ERROR 7\n` is raised.
 | `ERROR 4` | Bank is empty | `MOSAIC` |
 | `ERROR 5` | File size limit | `UPLOAD`, `MOSAIC` |
 | `ERROR 6` | Unconventional name | `UPLOAD` |
-| `ERROR 7` | Unknown command | any |
+| `ERROR 7` | Invalid cols/rows | `MOSAIC` |
+| `ERROR 8` | Unknown command | any |
 
 
 
