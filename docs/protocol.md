@@ -51,6 +51,11 @@ everything.
 downloaded locally, their names must exclude spaces, slashes, 
 backslashes or dots. When using punctuation, hyphens and underscores 
 are to be preferred. 
+- **Average color** For the `MOSAIC` command operation, it is much faster 
+to know the average color of an image beforehand, instead of having to 
+compute it every time the command is used. To achieve this, the average 
+color must be computed when an image is uploaded to the server and stored 
+alongside it. 
 
 ### `LIST`
 
@@ -148,6 +153,8 @@ Errors:
 - `ERROR 4\n` — the bank is empty, nothing to build a mosaic from (message 
 sent at the wrong time).
 - `ERROR 5\n` — the size argument exceeds 20MB.
+- Note: if <cols> is larger than the target image width, or <rows> is larger 
+than the target image height, then `ERROR 7\n` is raised.
 
 ### Error codes summary
 
