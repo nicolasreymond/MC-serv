@@ -41,11 +41,13 @@ notion of ownership or authentication, by design (see
 ### Notes and Constraints
 - **File size** A reasonable file size limit of 20MB (20Mo) must be 
 applied to uploaded files.
-- **Binary drain** Whenever UPLOAD or MOSAIC raise an error, the server 
-must still read and ignore the <size> bytes before sending its ERROR 
-response and waiting for the next command. Otherwise, the server will 
-read the BMP binary payload as a text command and desynchronize 
-everything.
+- **Binary drain** Whenever UPLOAD or MOSAIC raise an error (except 
+for `ERROR 5`), the server must still read and ignore the <size> 
+bytes before sending its ERROR response and waiting for the next 
+command. Otherwise, the server will read the BMP binary payload as 
+a text command and desynchronize everything. In the case of 
+`ERROR 5`, the server closes the connection immediately after 
+sending the error to avoid reading an arbitrarily large payload.
 - **Naming convention** Because files that are uploaded can be 
 downloaded locally, their names must exclude spaces, slashes, 
 backslashes or dots. When using punctuation, hyphens and underscores 
@@ -152,8 +154,8 @@ Errors:
 - `ERROR 4\n` — the bank is empty, nothing to build a mosaic from (message 
 sent at the wrong time).
 - `ERROR 5\n` — the size argument exceeds 20MB.
-- `ERROR 7\n` — <cols> is larger than the target image width or <rows> is 
-larger than the target image height.
+- `ERROR 7\n` — <cols> is <= 0 or is larger than the target image width or 
+<rows> is <= 0 or is larger than the target image height.
 
 ### Error codes summary
 

@@ -1,0 +1,225 @@
+package ch.heigvd.dai.protocol;
+
+import ch.heigvd.dai.bank.Tile;
+import ch.heigvd.dai.bank.TileBank;
+import ch.heigvd.dai.bmp.BmpImage;
+import ch.heigvd.dai.bmp.MosaicBuilder;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Logique serveur du protocole MC-serv, decouplee des sockets.
+ * Travaille sur des flux generiques pour etre testable en JUnit sans reseau.
+ */
+public class ProtocolHandler {
+
+    /** Limite de securite pour un payload BMP (20 Mo, alignee sur TileClient.MAX_PAYLOAD_BYTES). */
+    public static final int MAX_PAYLOAD_SIZE = 20_000_000;
+
+    private final TileBank bank;
+
+    public ProtocolHandler(TileBank bank) { this.bank = bank; }
+
+    /** Traite les requetes successives d'un client jusqu'a la fermeture du flux (EOF). */
+    public void handle(InputStream in, OutputStream out) throws IOException {
+        String line;
+        while ((line = FrameIO.readLine(in)) != null) {
+            Request request = Request.parse(line);
+            boolean keepGoing = switch (request.command()) {
+                case LIST -> handleList(request, out);
+                case UPLOAD -> handleUpload(request, in, out);
+                case DOWNLOAD -> handleDownload(request, out);
+                case REMOVE -> handleRemove(request, out);
+                case MOSAIC -> handleMosaic(request, in, out);
+                case UNKNOWN -> {
+                    FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
+                    yield true;
+                }
+            };
+            if (!keepGoing) return;
+        }
+    }
+
+    private boolean handleList(Request request, OutputStream out) throws IOException {
+        if (request.argCount() != 0) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
+            return true;
+        }
+
+        List<Tile> tiles = bank.list();
+        if (tiles.isEmpty()) {
+            FrameIO.writeResponse(out, Response.ok("0"));
+            return true;
+        }
+
+        StringBuilder body = new StringBuilder();
+        body.append(tiles.size());
+        for (Tile tile : tiles)
+            body.append('\n').append(tile.name()).append(' ').append(tile.width()).append('x').append(tile.height());
+
+        FrameIO.writeResponse(out, Response.ok(body.toString()));
+        return true;
+    }
+
+    private boolean handleUpload(Request request, InputStream in, OutputStream out) throws IOException {
+        if (request.argCount() != 2) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
+            return true;
+        }
+
+        String name = request.arg(0);
+        long size = parsePositiveLong(request.arg(1));
+        if (size <= 0) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
+            return true;
+        }
+        if (size > MAX_PAYLOAD_SIZE) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.FILE_SIZE));
+            // On ferme la connexion car on refuse de drainer un payload hors limite
+            return false;
+        }
+
+        // Toujours lire exactement `size` octets pour garder le flux synchronise
+        byte[] payload = FrameIO.readExactBytes(in, (int) size);
+
+        if (!isValidTileName(name)) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.FORBIDDEN_NAME));
+            return true;
+        }
+        if (bank.get(name).isPresent()) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.NAME_TAKEN));
+            return true;
+        }
+
+        BmpImage image;
+        try {
+            image = BmpImage.readFrom(new ByteArrayInputStream(payload));
+        } catch (IOException e) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.INVALID_BMP));
+            return true;
+        }
+
+        int[] avgColor = MosaicBuilder.averageColor(image);
+        Tile tile = new Tile(name, image.getWidth(), image.getHeight(), payload, avgColor);
+        if (!bank.add(tile)) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.NAME_TAKEN));
+            return true;
+        }
+
+        FrameIO.writeResponse(out, Response.ok());
+        return true;
+    }
+
+    private boolean handleDownload(Request request, OutputStream out) throws IOException {
+        if (request.argCount() != 1) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
+            return true;
+        }
+
+        Optional<Tile> maybeTile = bank.get(request.arg(0));
+        if (maybeTile.isEmpty()) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.NOT_FOUND));
+            return true;
+        }
+
+        byte[] data = maybeTile.get().data();
+        FrameIO.writeResponse(out, Response.ok(Integer.toString(data.length)), data);
+        return true;
+    }
+
+    private boolean handleRemove(Request request, OutputStream out) throws IOException {
+        if (request.argCount() != 1) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
+            return true;
+        }
+
+        if (!bank.remove(request.arg(0))) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.NOT_FOUND));
+            return true;
+        }
+
+        FrameIO.writeResponse(out, Response.ok());
+        return true;
+    }
+
+    private boolean handleMosaic(Request request, InputStream in, OutputStream out) throws IOException {
+        if (request.argCount() != 3) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
+            return true;
+        }
+
+        long cols = parsePositiveLong(request.arg(0));
+        long rows = parsePositiveLong(request.arg(1));
+        long size = parsePositiveLong(request.arg(2));
+
+        if (size <= 0) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
+            return true;
+        }
+
+        if (size > MAX_PAYLOAD_SIZE) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.FILE_SIZE));
+            return false;
+        }
+
+        // Toujours consommer les `size` octets avant toute reponse d'erreur
+        byte[] targetBytes = FrameIO.readExactBytes(in, (int) size);
+
+        if (cols <= 0 || rows <= 0) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.INVALID_GRID));
+            return true;
+        }
+
+        List<Tile> snapshot = bank.list();
+        if (snapshot.isEmpty()) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.BANK_EMPTY));
+            return true;
+        }
+
+        BmpImage target;
+        try {
+            target = BmpImage.readFrom(new ByteArrayInputStream(targetBytes));
+        } catch (IOException e) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.INVALID_BMP));
+            return true;
+        }
+
+        if (cols > target.getWidth() || rows > target.getHeight()) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.INVALID_GRID));
+            return true;
+        }
+
+        List<BmpImage> bankImages = new ArrayList<>(snapshot.size());
+        int[][] tileAverages = new int[snapshot.size()][];
+        for (int i = 0; i < snapshot.size(); i++) {
+            Tile tile = snapshot.get(i);
+            bankImages.add(BmpImage.readFrom(new ByteArrayInputStream(tile.data())));
+            tileAverages[i] = tile.averageColor();
+        }
+
+        BmpImage mosaic = MosaicBuilder.build(target, bankImages, (int) cols, (int) rows);
+        ByteArrayOutputStream bmpOut = new ByteArrayOutputStream();
+        mosaic.writeTo(bmpOut);
+        byte[] resultBytes = bmpOut.toByteArray();
+
+        FrameIO.writeResponse(out, Response.ok(Integer.toString(resultBytes.length)), resultBytes);
+        return true;
+    }
+
+    private static boolean isValidTileName(String name) {
+        return name != null && name.matches("[^\\s/\\\\.]+");
+    }
+
+    private static long parsePositiveLong(String s) {
+        try {
+            long value = Long.parseLong(s);
+            return value > 0 ? value : -1;
+        } catch (NumberFormatException e) { return -1; }
+    }
+}
