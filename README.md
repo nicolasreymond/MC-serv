@@ -52,8 +52,8 @@ envoyés sont limités à 20 MB. Le client le vérifie avant d'envoyer.
 Exemple de session :
 
 ```text
-$ java -jar target/MC-serv.jar client -H 192.168.1.138
-Connecte a 192.168.1.138:7000. Tapez 'help' pour l'aide.
+$ java -jar target/MC-serv.jar client -H 10.0.0.5
+Connecte a 10.0.0.5:7000. Tapez 'help' pour l'aide.
 > upload examples/banque/forest.bmp
 Tuile 'forest' envoyee.
 > list
