@@ -1,9 +1,11 @@
 # MC-serv
 
-Banque partagée de tuiles BMP, hébergée sur un serveur TCP et utilisée par
+Banque partagée d'images BMP, hébergée sur un serveur TCP et utilisée par
 plusieurs clients en même temps. Un client peut lister, envoyer, télécharger
-et supprimer des tuiles, et demander au serveur une mosaïque d'une image
-construite avec les tuiles de la banque.
+et supprimer des images, et demander au serveur une version transformée
+d'une image de la banque : sa mosaïque (« pixel art ») ou son découpage en
+tuiles. Les transformations sont celles de MC-cli (PW1) et donnent
+exactement le même résultat.
 
 Le protocole est décrit dans [`docs/protocol.md`](docs/protocol.md).
 
@@ -36,7 +38,7 @@ Puis dans un ou plusieurs autres terminaux :
 java -jar target/MC-serv.jar client            # se connecte à localhost:7000
 ```
 
-Chaque client voit la même banque : une tuile envoyée par l'un apparaît
+Chaque client voit la même banque : une image envoyée par l'un apparaît
 immédiatement dans le `list` des autres. `Ctrl+C` arrête le serveur ; la
 banque est en mémoire et repart vide au prochain lancement.
 
@@ -103,15 +105,21 @@ Le client ouvre un shell interactif :
 
 | Commande | Effet |
 |---|---|
-| `list` | affiche les tuiles de la banque |
-| `upload <fichier.bmp> [nom]` | envoie une tuile (nom par défaut : nom du fichier sans extension) |
-| `download <nom> [fichier.bmp]` | télécharge une tuile (fichier par défaut : `<nom>.bmp`) |
-| `remove <nom>` | supprime une tuile |
-| `mosaic <cols> <rows> <cible.bmp> <sortie.bmp>` | construit une mosaïque de l'image cible |
+| `list` | affiche les images de la banque |
+| `upload <fichier.bmp> [nom]` | envoie une image (nom par défaut : nom du fichier sans extension) |
+| `download <nom> [fichier.bmp]` | télécharge une image (fichier par défaut : `<nom>.bmp`) |
+| `remove <nom>` | supprime une image |
+| `mosaic <nom> <rows> <cols> [sortie.bmp]` | version « pixel art » de l'image : chaque case de la grille prend sa couleur moyenne (défaut : `<nom>-mosaic.bmp`) |
+| `split <nom> <rows> <cols> [dossier]` | découpe l'image en tuiles `<row>_<col>_<nom>.bmp` (défaut : `<nom>-tiles/`) |
 | `help` | affiche l'aide |
 | `quit` | ferme la connexion |
 
-Un nom de tuile ne contient ni espace, ni `/`, ni `\`, ni `.` ; les fichiers
+La grille s'écrit `<rows> <cols>` (lignes puis colonnes), comme `-r`/`-c`
+dans MC-cli ; les pixels qui dépassent sur les bords droit et bas sont
+ignorés. L'image de la banque n'est jamais modifiée : on peut demander
+autant de versions que l'on veut sans la renvoyer.
+
+Un nom d'image ne contient ni espace, ni `/`, ni `\`, ni `.` ; les fichiers
 envoyés sont limités à 20 MB. Le client le vérifie avant d'envoyer.
 
 Exemple de session :
@@ -119,17 +127,23 @@ Exemple de session :
 ```text
 $ java -jar target/MC-serv.jar client -H 10.0.0.5
 Connecte a 10.0.0.5:7000. Tapez 'help' pour l'aide.
-> upload examples/banque/forest.bmp
-Tuile 'forest' envoyee.
+> upload forest.bmp
+Image 'forest' envoyee.
 > list
-1 tuile(s) dans la banque
-  forest  400x300
-> mosaic 20 15 photo.bmp mosaique.bmp
-Mosaique 20x15 enregistree dans mosaique.bmp.
+1 image(s) dans la banque
+  forest  960x640
+> mosaic forest 32 48
+Mosaique 32x48 de 'forest' enregistree dans forest-mosaic.bmp.
+> split forest 3 4
+12 tuile(s) de 'forest' enregistree(s) dans forest-tiles.
 > remove unicorn
-Erreur : aucune tuile de ce nom dans la banque.
+Erreur : aucune image de ce nom dans la banque.
 > quit
 ```
+
+Le serveur accepte les BMP 24 bits non compressés (comme MC-cli). Pour en
+obtenir un à partir d'une autre image, par exemple avec ImageMagick :
+`magick photo.jpg -type TrueColor BMP3:photo.bmp`.
 
 Une erreur du serveur ou un fichier local introuvable affiche un message et
 le shell continue ; seule une connexion perdue l'arrête.
