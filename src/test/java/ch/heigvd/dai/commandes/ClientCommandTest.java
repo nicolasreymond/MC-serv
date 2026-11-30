@@ -43,7 +43,7 @@ class ClientCommandTest {
   @Test
   void listPrintsTiles() throws IOException {
     String out = run("list\nquit\n", "OK 1\nforest 400x300\n");
-    assertTrue(out.contains("1 tuile(s)"));
+    assertTrue(out.contains("1 image(s)"));
     assertTrue(out.contains("forest  400x300"));
     assertTrue(connectionAlive);
   }
@@ -72,17 +72,43 @@ class ClientCommandTest {
   @Test
   void serverErrorIsShownAndReplContinues() throws IOException {
     String out = run("remove unicorn\nremove forest\n", "ERROR 2\nOK\n");
-    assertTrue(out.contains("aucune tuile de ce nom"));
+    assertTrue(out.contains("aucune image de ce nom"));
     assertTrue(out.contains("'forest' supprimee"));
   }
 
   @Test
-  void newErrorCodesHaveReadableMessages() throws IOException {
-    Path target = dir.resolve("target.bmp");
-    Files.write(target, new byte[] {'B', 'M'});
-    String out = run("mosaic 9999 9999 " + target + " " + dir.resolve("out.bmp") + "\n",
-        "ERROR 7\n");
-    assertTrue(out.contains("la grille est plus grande que l'image cible"));
+  void mosaicWritesResultFile() throws IOException {
+    Path out = dir.resolve("forest-mosaic.bmp");
+    String screenText = run("mosaic forest 32 48 " + out + "\n", "OK 3\nBM!");
+    assertTrue(sent.toString(StandardCharsets.UTF_8).startsWith("MOSAIC forest 32 48\n"));
+    assertArrayEquals(new byte[] {'B', 'M', '!'}, Files.readAllBytes(out));
+    assertTrue(screenText.contains("Mosaique 32x48 de 'forest'"));
+  }
+
+  @Test
+  void splitWritesTilesWithMcCliNames() throws IOException {
+    Path tilesDir = dir.resolve("tiles");
+    byte[] reply = "OK 2\n0 0 2\nBM0 1 3\nBM!".getBytes(StandardCharsets.UTF_8);
+
+    String out = run("split forest 1 2 " + tilesDir + "\n", reply);
+
+    assertArrayEquals(new byte[] {'B', 'M'}, Files.readAllBytes(tilesDir.resolve("0_0_forest.bmp")));
+    assertArrayEquals(new byte[] {'B', 'M', '!'},
+        Files.readAllBytes(tilesDir.resolve("0_1_forest.bmp")));
+    assertTrue(out.contains("2 tuile(s) de 'forest'"));
+  }
+
+  @Test
+  void tileNamesAreZeroPaddedLikeMcCli() {
+    TileClient.SplitTile tile = new TileClient.SplitTile(3, 7, new byte[0]);
+    assertEquals("03_07_forest.bmp", ClientCommand.tileFileName(tile, 12, 4, "forest"));
+    assertEquals("3_7_forest.bmp", ClientCommand.tileFileName(tile, 4, 8, "forest"));
+  }
+
+  @Test
+  void invalidGridErrorHasReadableMessage() throws IOException {
+    String out = run("mosaic forest 9999 9999\n", "ERROR 7\n");
+    assertTrue(out.contains("grille invalide"));
   }
 
   @Test
@@ -95,9 +121,10 @@ class ClientCommandTest {
 
   @Test
   void badUsageAndUnknownCommand() throws IOException {
-    String out = run("remove\nmosaic 0 2 a.bmp b.bmp\nfly\n", "");
+    String out = run("remove\nmosaic forest 2 0\nsplit forest x 2\nfly\n", "");
     assertTrue(out.contains("usage : remove <nom>"));
     assertTrue(out.contains("cols doit etre un entier > 0"));
+    assertTrue(out.contains("rows doit etre un entier > 0"));
     assertTrue(out.contains("commande inconnue 'fly'"));
     assertEquals(0, sent.size());
   }

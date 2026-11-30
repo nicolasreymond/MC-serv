@@ -5,6 +5,7 @@ public enum ErrorCode {
   NAME_TAKEN(1),
   NOT_FOUND(2),
   INVALID_BMP(3),
+  /** Plus envoye depuis que MOSAIC travaille sur une image de la banque (code garde). */
   BANK_EMPTY(4),
   FILE_SIZE(5),
   FORBIDDEN_NAME(6),

@@ -2,17 +2,20 @@
 
 ## 1. Overview
 
-MC-serv is a shared bank of image tiles (BMP), hosted on a TCP server and
-accessed by several clients at the same time. A client can:
+MC-serv is a shared bank of BMP images, hosted on a TCP server and
+accessed by several clients at the same time. The bank stores the
+images as they were uploaded; clients ask the server for transformed
+versions of them, computed on the fly (the same operations as PW1's
+MC-cli). A client can:
 
-- list the tiles currently available in the bank,
-- upload a tile to the bank,
-- download a tile from the bank,
-- remove a tile from the bank,
-- ask the server to build a photo mosaic of a target image, using the
-  tiles currently in the bank.
+- list the images currently available in the bank,
+- upload an image to the bank,
+- download an image from the bank,
+- remove an image from the bank,
+- get a mosaic ("pixel art") version of an image of the bank,
+- get an image of the bank split into a grid of tiles.
 
-Any client can upload, download or remove any tile — the bank has no
+Any client can upload, download or remove any image — the bank has no
 notion of ownership or authentication, by design (see
 [Design decisions](#5-design-decisions)).
 
@@ -22,7 +25,7 @@ notion of ownership or authentication, by design (see
   `server` and `client`).
 - Commands are **UTF-8 text, one per line**, terminated by `\n` —
   same framing as the SMS protocol seen in class.
-- **Binary payloads** (BMP tiles) cannot be framed the same way: a BMP
+- **Binary payloads** (BMP images) cannot be framed the same way: a BMP
   file can contain any byte value, including `\n`, so it cannot be
   delimited by a line terminator. Instead, any command that carries a
   BMP payload includes the payload's exact size in bytes as the last
@@ -41,7 +44,7 @@ notion of ownership or authentication, by design (see
 ### Notes and Constraints
 - **File size** A reasonable file size limit of 20MB (20Mo) must be 
 applied to uploaded files.
-- **Binary drain** Whenever UPLOAD or MOSAIC raise an error (except 
+- **Binary drain** Whenever UPLOAD raises an error (except 
 for `ERROR 5`), the server must still read and ignore the <size> 
 bytes before sending its ERROR response and waiting for the next 
 command. Otherwise, the server will read the BMP binary payload as 
@@ -52,11 +55,12 @@ sending the error to avoid reading an arbitrarily large payload.
 downloaded locally, their names must exclude spaces, slashes, 
 backslashes or dots. When using punctuation, hyphens and underscores 
 are to be preferred. 
-- **Average color** For the `MOSAIC` command operation, it is much faster 
-to know the average color of an image beforehand, instead of having to 
-compute it every time the command is used. To achieve this, the average 
-color must be computed when an image is uploaded to the server and stored 
-alongside it. 
+- **Grid** `MOSAIC` and `SPLIT` take a `<rows> <cols>` grid, in this 
+order (same as MC-cli's `-r`/`-c`). The image is divided by integer 
+division: every cell has the same size, the leftover pixels on the 
+right/bottom edge are dropped. Each cell must be at least 1 pixel, i.e. 
+`1 <= <rows> <= height` and `1 <= <cols> <= width`. The stored image is 
+never modified.
 
 ### `LIST`
 
@@ -87,8 +91,7 @@ OK\n
 ```
 
 Errors:
-- `ERROR 1\n` — a tile named `<name>` already exists in the bank 
-(message sent at the wrong time).
+- `ERROR 1\n` — an image named `<name>` already exists in the bank.
 - `ERROR 3\n` — the payload is not a valid BMP file (bad signature,
   compressed, unsupported bit depth, etc. — same checks as PW1's
   `BmpImage.readFrom`).
@@ -110,7 +113,7 @@ OK <size>\n
 ```
 
 Errors:
-- `ERROR 2\n` — no tile named `<name>` in the bank.
+- `ERROR 2\n` — no image named `<name>` in the bank.
 
 ### `REMOVE <name>`
 
@@ -125,23 +128,20 @@ OK\n
 ```
 
 Errors:
-- `ERROR 2\n` — no tile named `<name>` in the bank.
+- `ERROR 2\n` — no image named `<name>` in the bank.
 
-### `MOSAIC <cols> <rows> <size>` + binary payload
+### `MOSAIC <name> <rows> <cols>`
 
 Request:
 ```
-MOSAIC <cols> <rows> <size>\n
-<size bytes of BMP data (target image)>
+MOSAIC <name> <rows> <cols>\n
 ```
 
-The server splits the target image into a `<cols>` × `<rows>` grid
-(same truncation rule as PW1's `split`: non-divisible dimensions are
-handled by integer division, the leftover pixels on the right/bottom
-edge are dropped). For each cell, it computes the average RGB color and
-picks, among the tiles currently in the bank, the one whose average
-color is closest (Euclidean RGB distance). The chosen tile is resized to
-fit the cell and pasted into the result image.
+The server takes the image `<name>` from the bank, divides it into a
+`<rows>` × `<cols>` grid (see *Grid* above) and fills each cell with its
+own average color (mean of the red, green and blue values of its
+pixels, rounded) — the `mosaic` command of MC-cli. The result has the
+size of the grid, i.e. the image minus the dropped pixels.
 
 Response (success):
 ```
@@ -150,24 +150,48 @@ OK <size>\n
 ```
 
 Errors:
-- `ERROR 3\n` — the target image is not a valid BMP.
-- `ERROR 4\n` — the bank is empty, nothing to build a mosaic from (message 
-sent at the wrong time).
-- `ERROR 5\n` — the size argument exceeds 20MB.
-- `ERROR 7\n` — <cols> is <= 0 or is larger than the target image width or 
-<rows> is <= 0 or is larger than the target image height.
+- `ERROR 2\n` — no image named `<name>` in the bank.
+- `ERROR 7\n` — invalid grid (`<rows>` or `<cols>` <= 0, or larger than
+  the image height / width).
+
+### `SPLIT <name> <rows> <cols>`
+
+Request:
+```
+SPLIT <name> <rows> <cols>\n
+```
+
+The server takes the image `<name>` from the bank and cuts it into
+`<rows>` × `<cols>` tiles of the same size (see *Grid* above) — the
+`split` command of MC-cli. It sends back every tile, row by row from
+the top-left corner, each one preceded by its position and size:
+
+Response (success):
+```
+OK <count>\n
+<row> <col> <size>\n         (repeated count times,
+<size bytes of BMP data>      count = rows × cols)
+```
+
+`<row>` and `<col>` start at 0. The client typically saves each tile as
+`<row>_<col>_<name>.bmp`, like MC-cli.
+
+Errors:
+- `ERROR 2\n` — no image named `<name>` in the bank.
+- `ERROR 7\n` — invalid grid (see `MOSAIC`), or more than 1024 tiles
+  (`<rows>` × `<cols>` > 1024), to keep the response size reasonable.
 
 ### Error codes summary
 
 | Code | Meaning | Raised by |
 |---|---|---|
 | `ERROR 1` | Name already taken | `UPLOAD` |
-| `ERROR 2` | Tile not found | `DOWNLOAD`, `REMOVE` |
-| `ERROR 3` | Invalid BMP payload | `UPLOAD`, `MOSAIC` |
-| `ERROR 4` | Bank is empty | `MOSAIC` |
-| `ERROR 5` | File size limit | `UPLOAD`, `MOSAIC` |
+| `ERROR 2` | Image not found | `DOWNLOAD`, `REMOVE`, `MOSAIC`, `SPLIT` |
+| `ERROR 3` | Invalid BMP payload | `UPLOAD` |
+| `ERROR 4` | *No longer used* (code kept so the others don't change) | — |
+| `ERROR 5` | File size limit | `UPLOAD` |
 | `ERROR 6` | Unconventional name | `UPLOAD` |
-| `ERROR 7` | Invalid cols/rows | `MOSAIC` |
+| `ERROR 7` | Invalid grid | `MOSAIC`, `SPLIT` |
 | `ERROR 8` | Unknown command | any |
 
 
@@ -186,15 +210,24 @@ Client A                         Server                         Client B
    |                                  |<--- UPLOAD abstract 360000 ---|
    |                                  |          <360000 bytes>       |
    |                                  |-------------- OK ------------>|
-   |                                  |<--- MOSAIC 20 15 360054 ------|
-   |                                  |          <360054 bytes>       |
-   |                                  |--- OK 360054\n<...> --------->|
+   |                                  |<--- MOSAIC forest 15 20 ------|
+   |                                  |--- OK 352000\n<...> --------->|
    |-------------- LIST ------------->|                               |
    |<-- OK 2\nforest ...\nabstract ...|                               |
 ```
 
 Client A sees `abstract` in the bank right after client B uploaded it,
 without reconnecting — proof that the bank is shared in real time.
+
+### Success — splitting an image
+
+```
+Client                           Server
+   |--- SPLIT forest 1 2 ------------>|
+   |<-- OK 2 -------------------------|
+   |<-- 0 0 176054\n<176054 bytes> ---|
+   |<-- 0 1 176054\n<176054 bytes> ---|
+```
 
 ### Error — duplicate name
 
@@ -210,7 +243,7 @@ Client B                         Server
    |<------------ ERROR 1 ------------|
 ```
 
-### Error — removing a tile that doesn't exist
+### Error — removing an image that doesn't exist
 
 ```
 Client A                         Server
@@ -230,13 +263,18 @@ minimum.
 - **No authentication / ownership.** The grading rubric does not score
   security, and the course's own SMS model has no notion of permissions
   either (`JOIN` only picks a name, it doesn't protect anything). Adding
-  client identity and per-tile ownership would mean a login-like
+  client identity and per-image ownership would mean a login-like
   handshake, per-connection state, and more error cases to test, for no
   points gained — not worth it given the timeline. Any client can
-  therefore `REMOVE` any tile.
+  therefore `REMOVE` any image.
 - **Length-prefixed binary framing**, rather than a text delimiter, so
   that BMP payloads (arbitrary bytes) can be transmitted safely over the
   same line-oriented connection used for commands.
-- **Reuses PW1's `BmpImage`** for BMP parsing and the mosaic algorithm
-  (average color per cell, nearest-match by RGB distance) rather than
-  reimplementing it — see the README for details.
+- **The bank keeps the original images; transformations are computed on
+  request.** `MOSAIC` and `SPLIT` work on an image already in the bank,
+  so the client sends it once and can then ask for as many versions as
+  it wants (different grids) without re-uploading it.
+- **Reuses PW1's `BmpImage` and algorithms** (integer-division grid,
+  rounded average color) rather than reimplementing them: `MOSAIC` and
+  `SPLIT` give byte-for-byte the same result as MC-cli's `mosaic` and
+  `split`.

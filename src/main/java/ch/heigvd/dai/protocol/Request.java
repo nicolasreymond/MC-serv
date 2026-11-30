@@ -15,6 +15,7 @@ public record Request(Command command, String[] args) {
     DOWNLOAD,
     REMOVE,
     MOSAIC,
+    SPLIT,
     UNKNOWN
   }
 

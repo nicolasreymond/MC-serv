@@ -28,7 +28,7 @@ public class TileClient implements AutoCloseable {
   public static final int DEFAULT_PORT = 7000;
 
   /**
-   * Taille maximale d'un payload envoye (UPLOAD, MOSAIC) : "20MB" dans la spec.
+   * Taille maximale d'une image envoyee (UPLOAD) : "20MB" dans la spec.
    * On prend la lecture la plus stricte (20 000 000 octets) pour ne jamais
    * envoyer un fichier que le serveur refuserait avec ERROR 5.
    */
@@ -100,18 +100,40 @@ public class TileClient implements AutoCloseable {
   }
 
   /**
-   * MOSAIC : demande au serveur une mosaique de l'image cible decoupee en
-   * cols x rows cellules, construite avec les tuiles de la banque.
+   * MOSAIC : version "pixel art" d'une image de la banque, decoupee en
+   * rows x cols cases remplies chacune de leur couleur moyenne.
    *
-   * @return le BMP de la mosaique
+   * @return le BMP resultat
    */
-  public byte[] mosaic(int cols, int rows, byte[] target) throws IOException {
-    if (cols <= 0 || rows <= 0) {
-      throw new IllegalArgumentException("cols et rows doivent etre > 0");
-    }
-    checkPayloadSize(target);
-    sendLine("MOSAIC " + cols + " " + rows + " " + target.length, target);
+  public byte[] mosaic(String name, int rows, int cols) throws IOException {
+    checkName(name);
+    checkGrid(rows, cols);
+    sendLine("MOSAIC " + name + " " + rows + " " + cols);
     return readPayload(expectOk());
+  }
+
+  /** Une tuile renvoyee par SPLIT, avec sa position dans la grille. */
+  public record SplitTile(int row, int col, byte[] data) {}
+
+  /**
+   * SPLIT : decoupe une image de la banque en rows x cols tuiles.
+   *
+   * @return les tuiles, dans l'ordre envoye par le serveur
+   */
+  public List<SplitTile> split(String name, int rows, int cols) throws IOException {
+    checkName(name);
+    checkGrid(rows, cols);
+    sendLine("SPLIT " + name + " " + rows + " " + cols);
+    int count = expectCount(expectOk());
+    if (count > rows * cols) {
+      throw new IOException("Le serveur annonce " + count + " tuiles pour une grille "
+          + rows + "x" + cols);
+    }
+    List<SplitTile> tiles = new ArrayList<>(count);
+    for (int i = 0; i < count; i++) {
+      tiles.add(readSplitTile(rows, cols));
+    }
+    return tiles;
   }
 
   @Override
@@ -187,6 +209,29 @@ public class TileClient implements AutoCloseable {
     return data;
   }
 
+  /** Lit "&lt;row&gt; &lt;col&gt; &lt;size&gt;" puis les &lt;size&gt; octets d'une tuile de SPLIT. */
+  private SplitTile readSplitTile(int rows, int cols) throws IOException {
+    String line = readLine();
+    String[] parts = line.trim().split("\\s+");
+    try {
+      if (parts.length == 3) {
+        int row = Integer.parseInt(parts[0]);
+        int col = Integer.parseInt(parts[1]);
+        int size = Integer.parseInt(parts[2]);
+        if (row >= 0 && row < rows && col >= 0 && col < cols && size >= 0) {
+          byte[] data = in.readNBytes(size);
+          if (data.length != size) {
+            throw new EOFException("Connexion fermee pendant une tuile de SPLIT");
+          }
+          return new SplitTile(row, col, data);
+        }
+      }
+    } catch (NumberFormatException e) {
+      // ligne invalide, traitee ci-dessous
+    }
+    throw new IOException("Ligne de SPLIT illisible : \"" + line + "\"");
+  }
+
   /** Lit une ligne terminee par '\n' (sans le '\n', ni un eventuel '\r'). */
   private String readLine() throws IOException {
     ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -226,7 +271,13 @@ public class TileClient implements AutoCloseable {
   private static void checkName(String name) {
     if (name == null || !name.matches("[^\\s/\\\\.]+")) {
       throw new IllegalArgumentException(
-          "Nom de tuile invalide (ni espace, ni '/', ni '\\', ni '.') : \"" + name + "\"");
+          "Nom d'image invalide (ni espace, ni '/', ni '\\', ni '.') : \"" + name + "\"");
+    }
+  }
+
+  private static void checkGrid(int rows, int cols) {
+    if (rows <= 0 || cols <= 0) {
+      throw new IllegalArgumentException("rows et cols doivent etre > 0");
     }
   }
 
