@@ -36,9 +36,7 @@ public class TileServer {
                     executor.submit(new ClientHandler(clientSocket, bank));
                 } catch (SocketException e) {
                     // Déclenché volontairement quand stop() ferme le ServerSocket
-                    if (running) {
-                        System.err.println("[Server] Socket error while accepting client: " + e.getMessage());
-                    }
+                    if (running) System.err.println("[Server] Socket error while accepting client: " + e.getMessage());
                 } catch (IOException e) {
                     System.err.println("[Server] I/O error while accepting client: " + e.getMessage());
                 }
@@ -55,9 +53,8 @@ public class TileServer {
         running = false;
         ServerSocket server = this.serverSocket;
         if (server != null && !server.isClosed()) {
-            try {
-                server.close();
-            } catch (IOException e) {
+            try { server.close(); }
+            catch (IOException e) {
                 System.err.println("[Server] Error while closing server socket: " + e.getMessage());
             }
         }

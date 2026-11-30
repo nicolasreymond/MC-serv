@@ -9,9 +9,7 @@ public class ProtocolHandler {
 
     private final TileBank bank;
 
-    public ProtocolHandler(TileBank bank) {
-        this.bank = bank;
-    }
+    public ProtocolHandler(TileBank bank) { this.bank = bank; }
 
     /**
      * Lit les commandes sur {@code in}, met a jour {@code bank} et ecrit les
