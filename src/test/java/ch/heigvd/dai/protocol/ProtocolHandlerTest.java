@@ -52,6 +52,49 @@ class ProtocolHandlerTest {
     }
 
     @Test
+    void oversizedPayloadReturnsError5AndStopsSession() throws IOException {
+        TileBank bank = new TileBank();
+        byte[] input = "UPLOAD huge 20000001\nLIST\n".getBytes(StandardCharsets.UTF_8);
+        assertEquals("ERROR 5\n", new String(runSession(bank, input), StandardCharsets.UTF_8));
+
+        // Verifie aussi le cas > Integer.MAX_VALUE (parsePositiveLong)
+        byte[] huge = "MOSAIC 2 2 3000000000\nLIST\n".getBytes(StandardCharsets.UTF_8);
+        assertEquals("ERROR 5\n", new String(runSession(bank, huge), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void forbiddenTileNameReturnsError6AndKeepsStreamSynchronized() throws IOException {
+        TileBank bank = new TileBank();
+        byte[] bmp = solidBmp(2, 2, 10, 20, 30);
+
+        byte[] input = concat(
+                "UPLOAD bad.bmp " + bmp.length + "\n", bmp,
+                "UPLOAD a/b " + bmp.length + "\n", bmp,
+                "LIST\n"
+        );
+
+        String response = new String(runSession(bank, input), StandardCharsets.UTF_8);
+        assertEquals("ERROR 6\nERROR 6\nOK 0\n", response);
+    }
+
+    @Test
+    void invalidMosaicGridReturnsError7AndKeepsStreamSynchronized() throws IOException {
+        TileBank bank = new TileBank();
+        byte[] tile = solidBmp(2, 2, 255, 0, 0);
+        byte[] target = solidBmp(4, 4, 100, 100, 100);
+
+        byte[] input = concat(
+                "UPLOAD red " + tile.length + "\n", tile,
+                "MOSAIC 0 2 " + target.length + "\n", target,
+                "MOSAIC 10 2 " + target.length + "\n", target,
+                "LIST\n"
+        );
+
+        String response = new String(runSession(bank, input), StandardCharsets.UTF_8);
+        assertEquals("OK\nERROR 7\nERROR 7\nOK 1\nred 2x2\n", response);
+    }
+
+    @Test
     void listOnEmptyBankReturnsOk0() throws IOException {
         TileBank bank = new TileBank();
         byte[] response = runSession(bank, "LIST\n".getBytes(StandardCharsets.UTF_8));
