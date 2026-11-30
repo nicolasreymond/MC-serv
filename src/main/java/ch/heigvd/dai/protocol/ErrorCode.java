@@ -20,4 +20,20 @@ public enum ErrorCode {
   public int code() {
     return code;
   }
+
+  /**
+   * Retrouve l'enum a partir du numero recu sur le fil.
+   *
+   * @param code le code numerique recu (ex. 1 pour NAME_TAKEN)
+   * @return l'{@link ErrorCode} correspondant, ou {@code null} si aucun ne
+   *     correspond (code inconnu du protocole)
+   */
+  public static ErrorCode fromCode(int code) {
+    for (ErrorCode value : values()) {
+      if (value.code == code) {
+        return value;
+      }
+    }
+    return null;
+  }
 }
