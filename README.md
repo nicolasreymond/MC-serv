@@ -17,11 +17,76 @@ Java 25 est nécessaire (le wrapper Maven est fourni).
 
 Produit `target/MC-serv.jar`. Les tests se lancent avec `./mvnw test`.
 
+## Lancer en local
+
+Le plus simple pour essayer : un serveur et un ou plusieurs clients sur la
+même machine.
+
+### Avec Java
+
+Après `./mvnw package`, dans un premier terminal :
+
+```sh
+java -jar target/MC-serv.jar server            # écoute sur le port 7000
+```
+
+Puis dans un ou plusieurs autres terminaux :
+
+```sh
+java -jar target/MC-serv.jar client            # se connecte à localhost:7000
+```
+
+Chaque client voit la même banque : une tuile envoyée par l'un apparaît
+immédiatement dans le `list` des autres. `Ctrl+C` arrête le serveur ; la
+banque est en mémoire et repart vide au prochain lancement.
+
+### Avec Docker
+
+Sans Java installé, avec l'image publiée :
+
+```sh
+docker network create mc-serv
+
+# Serveur (en arrière-plan)
+docker run -d --name mc-serv --network mc-serv -p 7000:7000 \
+  ghcr.io/nicolasreymond/mc-serv:latest
+
+# Client (le dossier courant est monté dans data/)
+docker run --rm -it --network mc-serv -v "$PWD:/app/data:Z" \
+  ghcr.io/nicolasreymond/mc-serv:latest client -H mc-serv
+```
+
+Dans le client, les fichiers se donnent relativement à `data/`
+(`upload data/forest.bmp`). Le suffixe `:Z` est nécessaire avec SELinux
+(Fedora) ; ailleurs il est sans effet. Un client lancé avec Java peut aussi se
+connecter à ce serveur : `java -jar target/MC-serv.jar client`.
+
+Pour tester une version locale non publiée, construire l'image puis
+remplacer `ghcr.io/nicolasreymond/mc-serv:latest` par `mc-serv` :
+
+```sh
+docker build -t mc-serv .
+```
+
+Arrêter et nettoyer :
+
+```sh
+docker rm -f mc-serv && docker network rm mc-serv
+```
+
 ## Serveur
 
 ```sh
 java -jar target/MC-serv.jar server [-p <port>]
 ```
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `-p`, `--port` | `7000` | port d'écoute (toutes les interfaces) |
+
+Chaque client est servi par son propre thread virtuel ; la banque est
+partagée entre tous les clients et gardée en mémoire. Les fichiers envoyés
+sont limités à 20 MB.
 
 ## Client
 
