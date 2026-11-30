@@ -105,7 +105,8 @@ public class ProtocolHandler {
             return true;
         }
 
-        Tile tile = new Tile(name, image.getWidth(), image.getHeight(), payload);
+        int[] avgColor = MosaicBuilder.averageColor(image);
+        Tile tile = new Tile(name, image.getWidth(), image.getHeight(), payload, avgColor);
         if (!bank.add(tile)) {
             FrameIO.writeResponse(out, Response.error(ErrorCode.NAME_TAKEN));
             return true;
@@ -156,10 +157,12 @@ public class ProtocolHandler {
         long cols = parsePositiveLong(request.arg(0));
         long rows = parsePositiveLong(request.arg(1));
         long size = parsePositiveLong(request.arg(2));
+
         if (size <= 0) {
             FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
             return true;
         }
+
         if (size > MAX_PAYLOAD_SIZE) {
             FrameIO.writeResponse(out, Response.error(ErrorCode.FILE_SIZE));
             return false;
@@ -193,8 +196,11 @@ public class ProtocolHandler {
         }
 
         List<BmpImage> bankImages = new ArrayList<>(snapshot.size());
-        for (Tile tile : snapshot) {
+        int[][] tileAverages = new int[snapshot.size()][];
+        for (int i = 0; i < snapshot.size(); i++) {
+            Tile tile = snapshot.get(i);
             bankImages.add(BmpImage.readFrom(new ByteArrayInputStream(tile.data())));
+            tileAverages[i] = tile.averageColor();
         }
 
         BmpImage mosaic = MosaicBuilder.build(target, bankImages, (int) cols, (int) rows);

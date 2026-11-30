@@ -10,21 +10,40 @@ public final class MosaicBuilder {
 
     private MosaicBuilder() {}
 
+    /** Calcule la couleur moyenne RGB (R, V, B arrondis) d'une image entiere. */
+    public static int[] averageColor(BmpImage image) {
+        return averageColor(image, 0, 0, image.getWidth(), image.getHeight());
+    }
+
+    /** Construit une mosaique en calculant la couleur moyenne des tuiles a la volee. */
     public static BmpImage build(BmpImage target, List<BmpImage> tiles, int cols, int rows) {
         if (tiles == null || tiles.isEmpty()) throw new IllegalArgumentException("Tile list must not be empty.");
+
+        int[][] tileAverages = new int[tiles.size()][];
+        for (int i = 0; i < tiles.size(); i++) tileAverages[i] = averageColor(tiles.get(i));
+
+        return build(target, tiles, tileAverages, cols, rows);
+    }
+
+    /**
+     * Construit une mosaique en utilisant les couleurs moyennes deja precalculees
+     * pour chaque tuile (une entree par tuile, dans le meme ordre que {@code tiles}).
+     */
+    public static BmpImage build(
+            BmpImage target, List<BmpImage> tiles, int[][] tileAverages, int cols, int rows) {
+        if (tiles == null || tiles.isEmpty()) throw new IllegalArgumentException("Tile list must not be empty.");
+
+        if (tileAverages == null || tileAverages.length != tiles.size())
+            throw new IllegalArgumentException("tileAverages length must match tiles size.");
+
         if (cols <= 0 || rows <= 0) throw new IllegalArgumentException("cols and rows must be positive.");
 
 
         int cellWidth = target.getWidth() / cols;
         int cellHeight = target.getHeight() / rows;
-        if (cellWidth == 0 || cellHeight == 0) {
+        if (cellWidth == 0 || cellHeight == 0)
             throw new IllegalArgumentException("Grid " + cols + "x" + rows + " is too large for a "
                                                 + target.getWidth() + "x" + target.getHeight() + " image.");
-        }
-
-        int[][] tileAverages = new int[tiles.size()][];
-        for (int i = 0; i < tiles.size(); i++)
-            tileAverages[i] = averageColor(tiles.get(i), 0, 0, tiles.get(i).getWidth(), tiles.get(i).getHeight());
 
         BmpImage[] resizedCache = new BmpImage[tiles.size()];
 
