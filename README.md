@@ -19,7 +19,9 @@ Produit `target/MC-serv.jar`. Les tests se lancent avec `./mvnw test`.
 
 ## Serveur
 
-_À compléter avec le serveur (#4)._
+```sh
+java -jar target/MC-serv.jar server [-p <port>]
+```
 
 ## Client
 
