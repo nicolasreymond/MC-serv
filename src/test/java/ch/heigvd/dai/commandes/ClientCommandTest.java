@@ -135,4 +135,14 @@ class ClientCommandTest {
     assertTrue(out.contains("Connexion au serveur perdue"));
     assertFalse(connectionAlive);
   }
+
+  @Test
+  void welcomeShowsServerAndBankState() {
+    String empty = ClientCommand.welcome("10.0.0.5", 7000, 0);
+    assertTrue(empty.startsWith(ClientCommand.BANNER));
+    assertTrue(empty.contains("10.0.0.5:7000"));
+    assertTrue(empty.contains("la banque est vide"));
+
+    assertTrue(ClientCommand.welcome("localhost", 7000, 3).contains("3 image(s) dans la banque"));
+  }
 }
