@@ -67,6 +67,69 @@ style: |
   .note { margin-top: 12px; font-size: 16px; color: var(--muted); }
   footer { color: var(--muted); font-size: 14px; }
   section::after { color: var(--muted); font-size: 14px; }
+  section.title { justify-content: center; }
+  section.title h1 { font-size: 72px; margin-bottom: 12px; }
+  section.title .lead { font-size: 26px; max-width: 900px; }
+  .pixels { display: flex; gap: 8px; margin-bottom: 28px; }
+  .pixels span { width: 34px; height: 34px; border-radius: 5px; }
+  .names { font-size: 22px; margin-top: 28px; }
+  .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 8px; }
+  .trio img { width: 100%; border-radius: 8px; display: block; }
+  .trio .cap { font-family: 'JetBrains Mono', monospace; font-size: 15px; color: var(--bark); margin: 8px 0 2px; }
+  .trio p { font-size: 17px; color: var(--muted); }
+  .steps { display: grid; gap: 12px; margin-top: 6px; }
+  .steps .step { display: flex; gap: 16px; align-items: center; background: var(--card); border-radius: 8px; padding: 10px 16px; }
+  .steps .n { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--moss); color: #f4f1ea; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .steps p { font-size: 20px; }
+  pre { background: var(--ink); color: #f4f1ea; border-radius: 8px; padding: 14px 18px; font-size: 16px; }
+  pre code { background: none; color: inherit; padding: 0; }
+
+---
+
+<!-- _class: title -->
+<!-- _paginate: false -->
+
+<div class="pixels">
+<span style="background:#2f5a3a"></span><span style="background:#3f5e3c"></span><span style="background:#7d9a5f"></span><span style="background:#c9b97a"></span><span style="background:#8a6a4a"></span><span style="background:#a64b3a"></span>
+</div>
+
+# MC-serv
+
+<p class="lead">Une banque d'images partagée sur TCP, et des versions transformées à la demande.</p>
+
+<p class="names"><strong>Nicolas Reymond · Aymeric Bonny</strong><br>DAI-TIC-A · HEIG-VD · 02.12.2026</p>
+
+<!--
+[Nicolas] 0:00 → 0:15. Budget : 7:30 sur 8:00.
+MC-serv : un serveur qui garde des images BMP, partagé entre plusieurs clients, et qui renvoie des versions transformées. La suite de MC-cli (PW1).
+-->
+
+---
+
+## L'idée : l'original sur le serveur, les versions à la demande
+
+<div class="trio">
+<div>
+<img src="img/forest.jpg" alt="Photo d'une forêt">
+<p class="cap">UPLOAD forest</p>
+<p>Envoyée une seule fois, gardée telle quelle, visible par tous les clients.</p>
+</div>
+<div>
+<img src="img/forest-mosaic.png" alt="La forêt en pixel art 32 × 48">
+<p class="cap">MOSAIC forest 32 48</p>
+<p>Chaque case prend sa couleur moyenne : du « pixel art ».</p>
+</div>
+<div>
+<img src="img/forest-tiles.jpg" alt="La forêt découpée en 3 × 4 tuiles">
+<p class="cap">SPLIT forest 3 4</p>
+<p>Découpée en tuiles, renvoyées avec leur position.</p>
+</div>
+</div>
+
+<!--
+[Nicolas] 0:15 → 0:55.
+Un client envoie une image une fois ; ensuite n'importe quel client demande sa mosaïque ou son découpage, avec la grille qu'il veut, sans la renvoyer. Mêmes algorithmes que MC-cli : résultat identique octet pour octet. Plusieurs clients, une seule banque.
+-->
 
 ---
 
@@ -102,6 +165,11 @@ style: |
 <p>La banque garde l'image originale en mémoire : un client l'envoie une fois puis demande autant de <code>MOSAIC</code> ou <code>SPLIT</code> (≤ 1024 tuiles) qu'il veut, identiques octet pour octet à MC-cli.</p>
 </div>
 </div>
+
+<!--
+[Nicolas] 0:55 → 2:25.
+TCP : un octet perdu corrompt l'image, et un BMP ne tient pas dans un datagramme UDP. Port 7000, texte UTF-8 ligne par ligne comme SMS ; le binaire est précédé de sa taille, lu octet par octet (pas de BufferedReader, il avalerait le début de l'image). Pas de session : pas de JOIN, pas de QUIT, donc pas de message « au mauvais moment ». Erreurs 1 à 8 (le 4 n'est plus utilisé, numéro gardé) ; après un UPLOAD refusé, le serveur draine les octets, sauf ERROR 5 où il ferme.
+-->
 
 ---
 
@@ -188,6 +256,11 @@ style: |
 
 <p class="note"><strong><code>SPLIT &lt;nom&gt; &lt;r&gt; &lt;c&gt;</code></strong> suit le même principe : <code>OK &lt;count&gt;\n</code> suivi de <code>&lt;row&gt; &lt;col&gt; &lt;size&gt;\n&lt;octets&gt;</code> répété <code>r × c</code> fois. Après chaque erreur (sauf <code>ERROR 5</code>), le REPL reste ouvert.</p>
 
+<!--
+[Aymeric] 2:25 → 3:25.
+À gauche : A envoie, B voit l'image dans LIST sans se reconnecter, puis demande une mosaïque d'une image qu'il n'a jamais envoyée. Trait plein = requête, pointillé = réponse. À droite : le doublon est refusé mais les octets sont drainés ; et un REMOVE d'un autre client fait échouer le DOWNLOAD (ERROR 2) : le seul « conflit » possible vient de la banque partagée.
+-->
+
 ---
 
 ## Architecture, concurrence et déploiement
@@ -218,3 +291,46 @@ style: |
 <p>Issues, branches depuis <code>dev</code>, PR relues avant merge, moteur BMP repris de PW1. Claude Code utilisé en appui (client, <code>MOSAIC</code>/<code>SPLIT</code> serveur, workflow Docker) — tout relu et testé.</p>
 </div>
 </div>
+<!--
+[Aymeric] 3:25 → 4:15.
+Un thread virtuel par client. TileBank : ConcurrentHashMap, putIfAbsent rend l'ajout atomique (8 UPLOAD simultanés du même nom : un seul OK, on le montre dans la démo). La logique du protocole ne voit que des flux : 109 tests JUnit sans socket. Une seule image Docker pour serveur et client, publiée sur GHCR à chaque push sur main.
+-->
+
+---
+
+## Démo : un serveur, deux clients connectés
+
+<div class="steps">
+<div class="step"><span class="n">1</span><p>A envoie <code>forest.bmp</code>, B fait <code>list</code> : la banque est partagée</p></div>
+<div class="step"><span class="n">2</span><p>B demande <code>mosaic forest 32 48</code> et <code>split forest 3 4</code> : identique à MC-cli</p></div>
+<div class="step"><span class="n">3</span><p>Erreurs 1, 7 et 2, puis <code>list</code> : la connexion tient toujours</p></div>
+<div class="step"><span class="n">4</span><p>Avec <code>ncat</code>, sans client : <code>LIST</code>, <code>HELLO</code> → <code>ERROR 8</code></p></div>
+<div class="step"><span class="n">5</span><p>8 clients envoient le même nom en même temps : un seul gagne</p></div>
+</div>
+
+<p class="note">Script pas à pas : <code>./presentation/demo.sh</code> (Entrée = étape suivante, <code>s</code> = passer) · <code>DEMO_FULL=1</code> pour la version longue</p>
+
+<!--
+[Nicolas aux commandes, Aymeric commente] 4:15 → 7:15.
+À montrer en passant : la bannière à la connexion, les logs « [Serveur] Client connecte » pour chaque client, l'image mosaïque qui s'ouvre. En retard : s pour passer ncat ou la concurrence. Si le jar manque : ./mvnw clean package -DskipTests puis relancer.
+-->
+
+---
+
+## Pour l'essayer, il ne faut que Docker
+
+```sh
+docker network create mc-serv
+docker run -d --name mc-serv --network mc-serv -p 7000:7000 \
+  ghcr.io/nicolasreymond/mc-serv:latest
+docker run --rm -it --network mc-serv -v "$PWD:/app/data" \
+  ghcr.io/nicolasreymond/mc-serv:latest client -H mc-serv
+```
+
+<p class="lead" style="margin-top:18px">Spécification : <code>docs/protocol.md</code> · Code : <code>github.com/nicolasreymond/MC-serv</code></p>
+
+## Questions ?
+
+<!--
+[Aymeric] 7:15 → 7:30, puis questions.
+-->
