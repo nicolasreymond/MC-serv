@@ -3,13 +3,13 @@ package ch.heigvd.dai.protocol;
 import ch.heigvd.dai.bank.Tile;
 import ch.heigvd.dai.bank.TileBank;
 import ch.heigvd.dai.bmp.BmpImage;
-import ch.heigvd.dai.bmp.MosaicBuilder;
+import ch.heigvd.dai.bmp.ImageOps;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +21,9 @@ public class ProtocolHandler {
 
     /** Limite de securite pour un payload BMP (20 Mo, alignee sur TileClient.MAX_PAYLOAD_BYTES). */
     public static final int MAX_PAYLOAD_SIZE = 20_000_000;
+
+    /** Nombre maximal de tuiles renvoyees par un SPLIT (rows x cols). */
+    public static final int MAX_SPLIT_TILES = 1024;
 
     private final TileBank bank;
 
@@ -36,7 +39,8 @@ public class ProtocolHandler {
                 case UPLOAD -> handleUpload(request, in, out);
                 case DOWNLOAD -> handleDownload(request, out);
                 case REMOVE -> handleRemove(request, out);
-                case MOSAIC -> handleMosaic(request, in, out);
+                case MOSAIC -> handleMosaic(request, out);
+                case SPLIT -> handleSplit(request, out);
                 case UNKNOWN -> {
                     FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
                     yield true;
@@ -105,7 +109,7 @@ public class ProtocolHandler {
             return true;
         }
 
-        int[] avgColor = MosaicBuilder.averageColor(image);
+        int[] avgColor = ImageOps.averageColor(image);
         Tile tile = new Tile(name, image.getWidth(), image.getHeight(), payload, avgColor);
         if (!bank.add(tile)) {
             FrameIO.writeResponse(out, Response.error(ErrorCode.NAME_TAKEN));
@@ -148,68 +152,87 @@ public class ProtocolHandler {
         return true;
     }
 
-    private boolean handleMosaic(Request request, InputStream in, OutputStream out) throws IOException {
-        if (request.argCount() != 3) {
-            FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
-            return true;
-        }
+    /** MOSAIC &lt;name&gt; &lt;rows&gt; &lt;cols&gt; : version pixel art d'une image de la banque. */
+    private boolean handleMosaic(Request request, OutputStream out) throws IOException {
+        Optional<GridRequest> grid = parseGridRequest(request, out);
+        if (grid.isEmpty()) return true;
 
-        long cols = parsePositiveLong(request.arg(0));
-        long rows = parsePositiveLong(request.arg(1));
-        long size = parsePositiveLong(request.arg(2));
-
-        if (size <= 0) {
-            FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
-            return true;
-        }
-
-        if (size > MAX_PAYLOAD_SIZE) {
-            FrameIO.writeResponse(out, Response.error(ErrorCode.FILE_SIZE));
-            return false;
-        }
-
-        // Toujours consommer les `size` octets avant toute reponse d'erreur
-        byte[] targetBytes = FrameIO.readExactBytes(in, (int) size);
-
-        if (cols <= 0 || rows <= 0) {
-            FrameIO.writeResponse(out, Response.error(ErrorCode.INVALID_GRID));
-            return true;
-        }
-
-        List<Tile> snapshot = bank.list();
-        if (snapshot.isEmpty()) {
-            FrameIO.writeResponse(out, Response.error(ErrorCode.BANK_EMPTY));
-            return true;
-        }
-
-        BmpImage target;
-        try {
-            target = BmpImage.readFrom(new ByteArrayInputStream(targetBytes));
-        } catch (IOException e) {
-            FrameIO.writeResponse(out, Response.error(ErrorCode.INVALID_BMP));
-            return true;
-        }
-
-        if (cols > target.getWidth() || rows > target.getHeight()) {
-            FrameIO.writeResponse(out, Response.error(ErrorCode.INVALID_GRID));
-            return true;
-        }
-
-        List<BmpImage> bankImages = new ArrayList<>(snapshot.size());
-        int[][] tileAverages = new int[snapshot.size()][];
-        for (int i = 0; i < snapshot.size(); i++) {
-            Tile tile = snapshot.get(i);
-            bankImages.add(BmpImage.readFrom(new ByteArrayInputStream(tile.data())));
-            tileAverages[i] = tile.averageColor();
-        }
-
-        BmpImage mosaic = MosaicBuilder.build(target, bankImages, (int) cols, (int) rows);
-        ByteArrayOutputStream bmpOut = new ByteArrayOutputStream();
-        mosaic.writeTo(bmpOut);
-        byte[] resultBytes = bmpOut.toByteArray();
-
-        FrameIO.writeResponse(out, Response.ok(Integer.toString(resultBytes.length)), resultBytes);
+        BmpImage mosaic = ImageOps.mosaic(grid.get().image(), grid.get().rows(), grid.get().cols());
+        byte[] bytes = toBytes(mosaic);
+        FrameIO.writeResponse(out, Response.ok(Integer.toString(bytes.length)), bytes);
         return true;
+    }
+
+    /**
+     * SPLIT &lt;name&gt; &lt;rows&gt; &lt;cols&gt; : renvoie toutes les tuiles,
+     * chacune precedee de sa ligne "&lt;row&gt; &lt;col&gt; &lt;size&gt;".
+     */
+    private boolean handleSplit(Request request, OutputStream out) throws IOException {
+        Optional<GridRequest> grid = parseGridRequest(request, out);
+        if (grid.isEmpty()) return true;
+
+        int rows = grid.get().rows();
+        int cols = grid.get().cols();
+        if ((long) rows * cols > MAX_SPLIT_TILES) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.INVALID_GRID));
+            return true;
+        }
+
+        BmpImage[][] tiles = ImageOps.split(grid.get().image(), rows, cols);
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < cols; col++) {
+                byte[] bytes = toBytes(tiles[row][col]);
+                body.write((row + " " + col + " " + bytes.length + "\n").getBytes(StandardCharsets.UTF_8));
+                body.write(bytes);
+            }
+        }
+        FrameIO.writeResponse(out, Response.ok(Integer.toString(rows * cols)), body.toByteArray());
+        return true;
+    }
+
+    /** Image de la banque et grille demandees par MOSAIC ou SPLIT, deja verifiees. */
+    private record GridRequest(BmpImage image, int rows, int cols) {}
+
+    /**
+     * Verifie "&lt;name&gt; &lt;rows&gt; &lt;cols&gt;" et charge l'image. En cas
+     * d'erreur, la reponse ERROR est deja envoyee et le resultat est vide.
+     */
+    private Optional<GridRequest> parseGridRequest(Request request, OutputStream out) throws IOException {
+        Integer rows = request.argCount() == 3 ? parseInt(request.arg(1)) : null;
+        Integer cols = request.argCount() == 3 ? parseInt(request.arg(2)) : null;
+        if (rows == null || cols == null) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.UNKNOWN_COMMAND));
+            return Optional.empty();
+        }
+
+        Optional<Tile> tile = bank.get(request.arg(0));
+        if (tile.isEmpty()) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.NOT_FOUND));
+            return Optional.empty();
+        }
+
+        BmpImage image = BmpImage.readFrom(new ByteArrayInputStream(tile.get().data()));
+        if (!ImageOps.isValidGrid(image, rows, cols)) {
+            FrameIO.writeResponse(out, Response.error(ErrorCode.INVALID_GRID));
+            return Optional.empty();
+        }
+        return Optional.of(new GridRequest(image, rows, cols));
+    }
+
+    private static byte[] toBytes(BmpImage image) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        image.writeTo(bytes);
+        return bytes.toByteArray();
+    }
+
+    /** Entier (eventuellement negatif ou nul), ou null si ce n'est pas un entier. */
+    private static Integer parseInt(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private static boolean isValidTileName(String name) {
