@@ -110,17 +110,23 @@ MC-serv : un serveur qui garde des images BMP, partagé entre plusieurs clients,
 
 <div class="trio">
 <div>
-<img src="img/forest.jpg" alt="Photo d'une forêt">
+
+![Photo d'une forêt](img/forest.jpg)
+
 <p class="cap">UPLOAD forest</p>
 <p>Envoyée une seule fois, gardée telle quelle, visible par tous les clients.</p>
 </div>
 <div>
-<img src="img/forest-mosaic.png" alt="La forêt en pixel art 32 × 48">
+
+![La forêt en pixel art 32 × 48](img/forest-mosaic.png)
+
 <p class="cap">MOSAIC forest 32 48</p>
 <p>Chaque case prend sa couleur moyenne : du « pixel art ».</p>
 </div>
 <div>
-<img src="img/forest-tiles.jpg" alt="La forêt découpée en 3 × 4 tuiles">
+
+![La forêt découpée en 3 × 4 tuiles](img/forest-tiles.jpg)
+
 <p class="cap">SPLIT forest 3 4</p>
 <p>Découpée en tuiles, renvoyées avec leur position.</p>
 </div>
