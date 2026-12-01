@@ -14,10 +14,23 @@ Le protocole est décrit dans [`docs/protocol.md`](docs/protocol.md).
 Java 25 est nécessaire (le wrapper Maven est fourni).
 
 ```sh
-./mvnw package
+git clone https://github.com/nicolasreymond/MC-serv.git
+cd MC-serv
+./mvnw clean package
 ```
 
 Produit `target/MC-serv.jar`. Les tests se lancent avec `./mvnw test`.
+
+### Dépendances
+
+| Dépendance | Rôle |
+|---|---|
+| [picocli](https://picocli.info) | sous-commandes `server` / `client` et leurs options |
+| [JUnit 5](https://junit.org/junit5/) | tests (`./mvnw test`) |
+
+Le réseau n'utilise que les classes Java du cours (`java.net.Socket`,
+`ServerSocket`, `java.io`) ; le traitement BMP est fait à la main, sans
+bibliothèque d'image (repris de MC-cli).
 
 ## Lancer en local
 
@@ -69,6 +82,22 @@ remplacer `ghcr.io/nicolasreymond/mc-serv:latest` par `mc-serv` :
 ```sh
 docker build -t mc-serv .
 ```
+
+### Publier l'image sur GitHub Container Registry
+
+Chaque push sur `main` publie l'image automatiquement
+(`.github/workflows/docker-publish.yml`, amd64 et arm64). Pour la publier
+à la main, avec un token GitHub (classic) qui a le droit `write:packages` :
+
+```sh
+docker build -t mc-serv .
+echo <token> | docker login ghcr.io -u <utilisateur-github> --password-stdin
+docker tag mc-serv ghcr.io/nicolasreymond/mc-serv:latest
+docker push ghcr.io/nicolasreymond/mc-serv:latest
+```
+
+Le paquet est public : `docker pull ghcr.io/nicolasreymond/mc-serv:latest`
+fonctionne sans compte.
 
 Arrêter et nettoyer :
 

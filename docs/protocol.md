@@ -22,7 +22,10 @@ notion of ownership or authentication, by design (see
 ## 2. Transport
 
 - **TCP**, default port `7000` (overridable with `-p`/`--port` on both
-  `server` and `client`).
+  `server` and `client`). TCP rather than UDP because a BMP image is
+  large binary data: a single lost or reordered byte corrupts it, and
+  it does not fit in a UDP datagram (see
+  [Design decisions](#5-design-decisions)).
 - Commands are **UTF-8 text, one per line**, terminated by `\n` —
   same framing as the SMS protocol seen in class.
 - **Binary payloads** (BMP images) cannot be framed the same way: a BMP
@@ -193,6 +196,23 @@ Errors:
 | `ERROR 6` | Unconventional name | `UPLOAD` |
 | `ERROR 7` | Invalid grid | `MOSAIC`, `SPLIT` |
 | `ERROR 8` | Unknown command | any |
+
+### Unknown messages and messages sent at the wrong time
+
+- **Unknown message**: a line whose command is unknown, or whose
+  arguments are missing, extra or malformed (e.g. a non-integer size or
+  grid), gets `ERROR 8`. The connection stays open and the server waits
+  for the next command.
+- **Message sent at the wrong time**: the protocol has no session state
+  (no `JOIN`, no login, no multi-step exchange), so every command is
+  valid at any moment of the connection. The only "wrong time" is the
+  state of the shared bank: uploading a name that another client already
+  took gets `ERROR 1`, and acting on an image that another client
+  removed gets `ERROR 2`.
+- **Server responses**: the client only reads after sending a command,
+  so a server line that it does not expect (unknown `OK`/`ERROR` format,
+  tile count or size out of range) is a protocol error: the client
+  closes the connection.
 
 
 
