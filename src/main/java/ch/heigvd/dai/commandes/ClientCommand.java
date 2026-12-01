@@ -192,7 +192,6 @@ public class ClientCommand implements Callable<Integer> {
             case NAME_TAKEN -> "une image porte deja ce nom.";
             case NOT_FOUND -> "aucune image de ce nom dans la banque.";
             case INVALID_BMP -> "le fichier n'est pas un BMP valide.";
-            case BANK_EMPTY -> "la banque est vide.";
             case FILE_SIZE -> "le fichier depasse la taille maximale (20 Mo).";
             case FORBIDDEN_NAME -> "nom d'image refuse (ni espace, ni '/', ni '\\', ni '.').";
             case INVALID_GRID -> "grille invalide (plus de cases que de pixels, ou trop de tuiles).";

@@ -10,6 +10,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+/**
+ * Serveur TCP MC-serv : accepte les connexions et sert chaque client dans son
+ * propre thread virtuel ({@link ClientHandler}), avec une banque partagee.
+ */
 public class TileServer {
 
     public static final int DEFAULT_PORT = 7000;
@@ -20,8 +24,12 @@ public class TileServer {
     private volatile boolean running = false;
     private volatile ServerSocket serverSocket;
 
+    /**
+     * @param port port d'ecoute (1 a 65535)
+     * @param bank banque partagee entre tous les clients
+     */
     public TileServer(int port, TileBank bank) {
-        if (port < 1 || port > 65535) throw new IllegalArgumentException("Port must be between 1 and 65535: " + port);
+        if (port < 1 || port > 65535) throw new IllegalArgumentException("Le port doit etre compris entre 1 et 65535 : " + port);
         this.port = port;
         this.bank = bank;
     }
@@ -38,7 +46,7 @@ public class TileServer {
         try (ServerSocket server = new ServerSocket(port);
              ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             this.serverSocket = server;
-            System.out.println("[Server] Listening on port " + port);
+            System.out.println("[Serveur] En ecoute sur le port " + port);
 
             while (running) {
                 try {
@@ -50,29 +58,33 @@ public class TileServer {
                                         });
                 } catch (SocketException e) {
                     // Declenche volontairement quand stop() ferme le ServerSocket
-                    if (running) System.err.println("[Server] Socket error while accepting client: " + e.getMessage());
+                    if (running) System.err.println("[Serveur] Erreur de socket en acceptant un client : " + e.getMessage());
                 } catch (IOException e) {
-                    System.err.println("[Server] I/O error while accepting client: " + e.getMessage());
+                    System.err.println("[Serveur] Erreur d'E/S en acceptant un client : " + e.getMessage());
                 }
             }
             return true;
         } catch (IOException e) {
-            System.err.println("[Server] Could not start server on port " + port + ": " + e.getMessage());
+            System.err.println("[Serveur] Impossible de demarrer sur le port " + port + " : " + e.getMessage());
             return false;
         } finally {
             running = false;
             this.serverSocket = null;
-            System.out.println("[Server] Stopped.");
+            System.out.println("[Serveur] Arrete.");
         }
     }
 
+    /**
+     * Arrete le serveur : ferme le socket d'ecoute, ce qui debloque
+     * {@link #start()}, puis les connexions des clients encore connectes.
+     */
     public void stop() {
         running = false;
         ServerSocket server = this.serverSocket;
         if (server != null && !server.isClosed()) {
             try { server.close(); }
             catch (IOException e) {
-                System.err.println("[Server] Error while closing server socket: " + e.getMessage());
+                System.err.println("[Serveur] Erreur a la fermeture du socket d'ecoute : " + e.getMessage());
             }
         }
         for (Socket client : activeClients) {

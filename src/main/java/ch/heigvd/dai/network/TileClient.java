@@ -66,7 +66,7 @@ public class TileClient implements AutoCloseable {
         }
     }
 
-    /** LIST : les tuiles actuellement dans la banque. */
+    /** LIST : les images actuellement dans la banque. */
     public List<TileInfo> list() throws IOException {
         sendLine("LIST");
         int count = expectCount(expectOk());
@@ -77,7 +77,7 @@ public class TileClient implements AutoCloseable {
         return tiles;
     }
 
-    /** UPLOAD : envoie une tuile BMP sous le nom donne. */
+    /** UPLOAD : envoie une image BMP sous le nom donne. */
     public void upload(String name, byte[] bmp) throws IOException {
         checkName(name);
         checkPayloadSize(bmp);
@@ -85,14 +85,14 @@ public class TileClient implements AutoCloseable {
         expectOk();
     }
 
-    /** DOWNLOAD : recupere le contenu BMP d'une tuile. */
+    /** DOWNLOAD : recupere le contenu BMP d'une image. */
     public byte[] download(String name) throws IOException {
         checkName(name);
         sendLine("DOWNLOAD " + name);
         return readPayload(expectOk());
     }
 
-    /** REMOVE : supprime une tuile de la banque. */
+    /** REMOVE : supprime une image de la banque. */
     public void remove(String name) throws IOException {
         checkName(name);
         sendLine("REMOVE " + name);

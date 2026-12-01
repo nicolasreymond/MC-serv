@@ -83,6 +83,12 @@ remplacer `ghcr.io/nicolasreymond/mc-serv:latest` par `mc-serv` :
 docker build -t mc-serv .
 ```
 
+Arrêter et nettoyer :
+
+```sh
+docker rm -f mc-serv && docker network rm mc-serv
+```
+
 ### Publier l'image sur GitHub Container Registry
 
 Chaque push sur `main` publie l'image automatiquement
@@ -98,12 +104,6 @@ docker push ghcr.io/nicolasreymond/mc-serv:latest
 
 Le paquet est public : `docker pull ghcr.io/nicolasreymond/mc-serv:latest`
 fonctionne sans compte.
-
-Arrêter et nettoyer :
-
-```sh
-docker rm -f mc-serv && docker network rm mc-serv
-```
 
 ## Serveur
 

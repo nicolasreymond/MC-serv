@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class TileBankTest {
 
     private static Tile tile(String name, byte marker) {
-        return new Tile(name, 10, 20, new byte[] {'B', 'M', marker}, new int[] {100, 150, 200});
+        return new Tile(name, 10, 20, new byte[] {'B', 'M', marker});
     }
 
     @Test
@@ -63,17 +63,13 @@ class TileBankTest {
     @Test
     void defensiveCopiesProtectStoredTile() {
         byte[] raw = {'B', 'M', 1};
-        int[] avg = {10, 20, 30};
-        Tile stored = new Tile("safe", 4, 4, raw, avg);
+        Tile stored = new Tile("safe", 4, 4, raw);
 
-        // Modifier les tableaux originaux ou ceux retournes ne doit pas alterer la tuile
+        // Modifier le tableau original ou celui retourne ne doit pas alterer l'image
         raw[2] = 99;
-        avg[0] = 255;
         stored.data()[2] = 77;
-        stored.averageColor()[0] = 0;
 
         assertArrayEquals(new byte[] {'B', 'M', 1}, stored.data());
-        assertArrayEquals(new int[] {10, 20, 30}, stored.averageColor());
     }
 
     @Test

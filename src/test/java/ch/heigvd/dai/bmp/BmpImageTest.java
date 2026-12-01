@@ -149,18 +149,18 @@ class BmpImageTest {
     void rejectsMissingSignature() {
         byte[] bytes = validBmp();
         bytes[0] = 'P';
-        assertReadFails(bytes, "'BM' signature");
+        assertReadFails(bytes, "signature 'BM'");
     }
 
     @Test
     void rejectsTruncatedHeader() {
-        assertReadFails(Arrays.copyOf(validBmp(), 20), "header is truncated");
+        assertReadFails(Arrays.copyOf(validBmp(), 20), "en-tete BMP tronque");
     }
 
     @Test
     void rejectsTruncatedPixelData() {
         byte[] bytes = bmp(2, 2, (short) 24, 0, 40, new byte[16]);
-        assertReadFails(Arrays.copyOf(bytes, bytes.length - 3), "pixel data");
+        assertReadFails(Arrays.copyOf(bytes, bytes.length - 3), "lecture des pixels");
     }
 
     @Test
@@ -170,7 +170,7 @@ class BmpImageTest {
 
     @Test
     void rejectsCompressedBitmaps() {
-        assertReadFails(bmp(1, 1, (short) 24, 1, 40, new byte[4]), "compressed");
+        assertReadFails(bmp(1, 1, (short) 24, 1, 40, new byte[4]), "compressees");
     }
 
     @Test
@@ -180,7 +180,7 @@ class BmpImageTest {
 
     @Test
     void rejectsTopDownBitmaps() {
-        assertReadFails(bmp(1, -1, (short) 24, 0, 40, new byte[4]), "top-down");
+        assertReadFails(bmp(1, -1, (short) 24, 0, 40, new byte[4]), "hauteur negative");
     }
 
     @Test

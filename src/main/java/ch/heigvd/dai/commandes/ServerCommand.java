@@ -7,8 +7,8 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
 /**
- * Sous-commande "server" : demarre le serveur TCP MC-serv avec une banque de
- * tuiles partagee entre tous les clients connectes.
+ * Sous-commande "server" : demarre le serveur TCP MC-serv avec une banque
+ * d'images partagee entre tous les clients connectes.
  */
 @Command(
         name = "server",

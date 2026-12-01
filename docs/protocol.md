@@ -45,8 +45,8 @@ notion of ownership or authentication, by design (see
 ## 3. Messages
 
 ### Notes and Constraints
-- **File size** A reasonable file size limit of 20MB (20Mo) must be 
-applied to uploaded files.
+- **File size** Uploaded files are limited to 20 MB: a `<size>` larger
+than 20 000 000 bytes is refused with `ERROR 5`.
 - **Binary drain** Whenever UPLOAD raises an error (except 
 for `ERROR 5`), the server must still read and ignore the <size> 
 bytes before sending its ERROR response and waiting for the next 
@@ -98,8 +98,9 @@ Errors:
 - `ERROR 3\n` — the payload is not a valid BMP file (bad signature,
   compressed, unsupported bit depth, etc. — same checks as PW1's
   `BmpImage.readFrom`).
-- `ERROR 5\n` — the size argument exceeds 20MB.
-- `ERROR 6\n` — the file name is unconventional.
+- `ERROR 5\n` — `<size>` exceeds 20 000 000 bytes (the server then
+  closes the connection, see *Binary drain*).
+- `ERROR 6\n` — forbidden name (contains a space, `/`, `\` or `.`).
 
 
 ### `DOWNLOAD <name>`

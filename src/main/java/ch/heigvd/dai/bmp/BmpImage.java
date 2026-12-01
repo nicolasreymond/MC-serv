@@ -36,7 +36,7 @@ public class BmpImage {
     /** Cree une image vide (noire) de la taille donnee. */
     public static BmpImage create(int width, int height) {
         if (width <= 0 || height <= 0) {
-            throw new IllegalArgumentException("width and height must be positive");
+            throw new IllegalArgumentException("la largeur et la hauteur doivent etre positives");
         }
         return new BmpImage(width, height, new byte[width * height * 3]);
     }
@@ -49,7 +49,7 @@ public class BmpImage {
         // sauter avant les pixels.
         int extra = header.getPixelDataOffset() - BmpHeader.TOTAL_HEADER_SIZE;
         if (extra < 0) {
-            throw new IOException("Invalid BMP: pixel data offset is inside the header.");
+            throw new IOException("BMP invalide : les pixels commencent a l'interieur de l'en-tete.");
         }
         skipFully(in, extra);
 
@@ -103,7 +103,7 @@ public class BmpImage {
     /** Extrait la sous-image [x0, y0) a [x0+w, y0+h) (coordonnees en pixels, y=0 en haut). */
     public BmpImage crop(int x0, int y0, int w, int h) {
         if (x0 < 0 || y0 < 0 || w <= 0 || h <= 0 || x0 + w > width || y0 + h > height) {
-            throw new IllegalArgumentException("crop region is out of bounds");
+            throw new IllegalArgumentException("la zone a extraire depasse de l'image");
         }
         byte[] cropped = new byte[w * h * 3];
         for (int y = 0; y < h; y++) {
@@ -134,7 +134,7 @@ public class BmpImage {
 
     private void checkBounds(int x, int y) {
         if (x < 0 || x >= width || y < 0 || y >= height) {
-            throw new IndexOutOfBoundsException("pixel (" + x + ", " + y + ") is outside " + width + "x" + height);
+            throw new IndexOutOfBoundsException("le pixel (" + x + ", " + y + ") est hors de l'image " + width + "x" + height);
         }
     }
 
@@ -151,7 +151,7 @@ public class BmpImage {
         while (total < buf.length) {
             int n = in.read(buf, total, buf.length - total);
             if (n == -1) {
-                throw new IOException("Unexpected end of file while reading pixel data.");
+                throw new IOException("Fin de fichier inattendue pendant la lecture des pixels.");
             }
             total += n;
         }
@@ -163,7 +163,7 @@ public class BmpImage {
             long skipped = in.skip(remaining);
             if (skipped <= 0) {
                 if (in.read() == -1) {
-                    throw new IOException("Unexpected end of file while skipping extra header bytes.");
+                    throw new IOException("Fin de fichier inattendue dans les octets d'en-tete supplementaires.");
                 }
                 skipped = 1;
             }

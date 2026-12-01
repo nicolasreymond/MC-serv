@@ -56,13 +56,13 @@ public class BmpHeader {
         while (total < buf.length) {
             int n = in.read(buf, total, buf.length - total);
             if (n == -1) {
-                throw new IOException("Unexpected end of file: BMP header is truncated.");
+                throw new IOException("Fin de fichier inattendue : en-tete BMP tronque.");
             }
             total += n;
         }
 
         if (buf[0] != SIGNATURE_B || buf[1] != SIGNATURE_M) {
-            throw new IOException("Not a BMP file: missing 'BM' signature.");
+            throw new IOException("Pas un fichier BMP : signature 'BM' absente.");
         }
 
         ByteBuffer bb = ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN);
@@ -84,17 +84,17 @@ public class BmpHeader {
 
         int compression = bb.getInt(30);
         if (compression != 0) {
-            throw new IOException("Unsupported BMP: compressed bitmaps are not supported.");
+            throw new IOException("BMP non supporte : les images compressees ne sont pas acceptees.");
         }
         if (header.bitsPerPixel != 24) {
             throw new IOException(
                     "Unsupported BMP: only 24-bit RGB is supported, got " + header.bitsPerPixel + " bits/pixel.");
         }
         if (header.height < 0) {
-            throw new IOException("Unsupported BMP: top-down bitmaps (negative height) are not supported.");
+            throw new IOException("BMP non supporte : les images de haut en bas (hauteur negative) ne sont pas acceptees.");
         }
         if (header.width <= 0 || header.height == 0) {
-            throw new IOException("Invalid BMP: width and height must be positive.");
+            throw new IOException("BMP invalide : la largeur et la hauteur doivent etre positives.");
         }
 
         return header;

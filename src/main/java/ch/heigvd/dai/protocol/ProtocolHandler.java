@@ -109,8 +109,7 @@ public class ProtocolHandler {
             return true;
         }
 
-        int[] avgColor = ImageOps.averageColor(image);
-        Tile tile = new Tile(name, image.getWidth(), image.getHeight(), payload, avgColor);
+        Tile tile = new Tile(name, image.getWidth(), image.getHeight(), payload);
         if (!bank.add(tile)) {
             FrameIO.writeResponse(out, Response.error(ErrorCode.NAME_TAKEN));
             return true;
