@@ -38,3 +38,6 @@ Thumbs.db
 # Images (garder seulement quelques fichiers de test legers)
 *.bmp
 !examples/banque/.gitkeep
+
+# Dossier de travail de presentation/demo.sh
+demo/
