@@ -28,7 +28,7 @@ public final class FrameIO {
         while ((b = in.read()) != -1) {
             if (b == '\n') break;
             if (buf.size() >= MAX_LINE_LENGTH) {
-                throw new IOException("Command line exceeds maximum length of " + MAX_LINE_LENGTH + " bytes.");
+                throw new IOException("Ligne de commande plus longue que " + MAX_LINE_LENGTH + " octets.");
             }
             buf.write(b);
         }
@@ -44,10 +44,10 @@ public final class FrameIO {
 
     /** Lit exactement {@code length} octets, ou leve EOFException si le flux coupe avant. */
     public static byte[] readExactBytes(InputStream in, int length) throws IOException {
-        if (length < 0) throw new IllegalArgumentException("Payload length must be non-negative: " + length);
+        if (length < 0) throw new IllegalArgumentException("La taille des donnees ne peut pas etre negative : " + length);
         byte[] data = in.readNBytes(length);
         if (data.length < length)
-            throw new EOFException("Unexpected end of stream: expected " + length + " bytes, got " + data.length);
+            throw new EOFException("Fin de flux inattendue : " + length + " octets attendus, " + data.length + " recus");
 
         return data;
     }
