@@ -155,7 +155,17 @@ Exemple de session :
 
 ```text
 $ java -jar target/MC-serv.jar client -H 10.0.0.5
-Connecte a 10.0.0.5:7000. Tapez 'help' pour l'aide.
+  __  __   ____
+ |  \/  | / ___|        ___   ___  _ __ __   __
+ | |\/| || |     _____ / __| / _ \| '__|\ \ / /
+ | |  | || |___ |_____|\__ \|  __/| |    \ V /
+ |_|  |_| \____|       |___/ \___||_|     \_/
+
+  Banque d'images partagee : mosaiques et decoupages a la demande.
+
+  Connecte a 10.0.0.5:7000 - la banque est vide, commencez par 'upload <fichier.bmp>'.
+  Tapez 'help' pour la liste des commandes, 'quit' pour sortir.
+
 > upload forest.bmp
 Image 'forest' envoyee.
 > list

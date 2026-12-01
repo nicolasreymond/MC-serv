@@ -52,10 +52,31 @@ public class ClientCommand implements Callable<Integer> {
         help                                   affiche cette aide
         quit                                   ferme la connexion""";
 
+  static final String BANNER =
+      """
+        __  __   ____
+       |  \\/  | / ___|        ___   ___  _ __ __   __
+       | |\\/| || |     _____ / __| / _ \\| '__|\\ \\ / /
+       | |  | || |___ |_____|\\__ \\|  __/| |    \\ V /
+       |_|  |_| \\____|       |___/ \\___||_|     \\_/
+      """;
+
+  /** Message affiche a la connexion : banniere, serveur et etat de la banque. */
+  static String welcome(String host, int port, int imageCount) {
+    String bank =
+        imageCount == 0
+            ? "la banque est vide, commencez par 'upload <fichier.bmp>'"
+            : imageCount + " image(s) dans la banque, 'list' pour les voir";
+    return BANNER
+        + "\n  Banque d'images partagee : mosaiques et decoupages a la demande.\n\n"
+        + "  Connecte a " + host + ":" + port + " - " + bank + ".\n"
+        + "  Tapez 'help' pour la liste des commandes, 'quit' pour sortir.\n";
+  }
+
   @Override
   public Integer call() {
     try (TileClient client = TileClient.connect(host, port)) {
-      System.out.println("Connecte a " + host + ":" + port + ". Tapez 'help' pour l'aide.");
+      System.out.println(welcome(host, port, client.list().size()));
       BufferedReader input =
           new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
       return repl(input, System.out, client) ? 0 : 1;
