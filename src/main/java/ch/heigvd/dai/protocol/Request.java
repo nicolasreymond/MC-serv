@@ -9,39 +9,39 @@ import java.util.Arrays;
  */
 public record Request(Command command, String[] args) {
 
-  public enum Command {
-    LIST,
-    UPLOAD,
-    DOWNLOAD,
-    REMOVE,
-    MOSAIC,
-    SPLIT,
-    UNKNOWN
-  }
-
-  /** Parse une ligne recue (sans le '\n' final). Jamais d'exception : une
-   * commande invalide ou inconnue donne Command.UNKNOWN. */
-  public static Request parse(String line) {
-    if (line == null || line.isBlank()) {
-      return new Request(Command.UNKNOWN, new String[0]);
+    public enum Command {
+        LIST,
+        UPLOAD,
+        DOWNLOAD,
+        REMOVE,
+        MOSAIC,
+        SPLIT,
+        UNKNOWN
     }
 
-    String[] parts = line.trim().split("\\s+");
-    Command cmd;
-    try {
-      cmd = Command.valueOf(parts[0].toUpperCase());
-    } catch (IllegalArgumentException e) {
-      return new Request(Command.UNKNOWN, new String[0]);
+    /** Parse une ligne recue (sans le '\n' final). Jamais d'exception : une
+     * commande invalide ou inconnue donne Command.UNKNOWN. */
+    public static Request parse(String line) {
+        if (line == null || line.isBlank()) {
+            return new Request(Command.UNKNOWN, new String[0]);
+        }
+
+        String[] parts = line.trim().split("\\s+");
+        Command cmd;
+        try {
+            cmd = Command.valueOf(parts[0].toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return new Request(Command.UNKNOWN, new String[0]);
+        }
+
+        return new Request(cmd, Arrays.copyOfRange(parts, 1, parts.length));
     }
 
-    return new Request(cmd, Arrays.copyOfRange(parts, 1, parts.length));
-  }
+    public int argCount() {
+        return args.length;
+    }
 
-  public int argCount() {
-    return args.length;
-  }
-
-  public String arg(int index) {
-    return args[index];
-  }
+    public String arg(int index) {
+        return args[index];
+    }
 }

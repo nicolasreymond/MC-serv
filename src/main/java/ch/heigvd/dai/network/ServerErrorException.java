@@ -10,14 +10,14 @@ import java.io.IOException;
  */
 public class ServerErrorException extends IOException {
 
-  private final ErrorCode errorCode;
+    private final ErrorCode errorCode;
 
-  public ServerErrorException(ErrorCode errorCode) {
-    super("Le serveur a repondu ERROR " + errorCode.code() + " (" + errorCode + ")");
-    this.errorCode = errorCode;
-  }
+    public ServerErrorException(ErrorCode errorCode) {
+        super("Le serveur a repondu ERROR " + errorCode.code() + " (" + errorCode + ")");
+        this.errorCode = errorCode;
+    }
 
-  public ErrorCode errorCode() {
-    return errorCode;
-  }
+    public ErrorCode errorCode() {
+        return errorCode;
+    }
 }

@@ -13,5 +13,5 @@ import picocli.CommandLine.Command;
         description = "Banque partagee de tuiles BMP et generateur de mosaiques.",
         subcommands = { ServerCommand.class, ClientCommand.class })
 public class Main {
-  public static void main(String[] args) { System.exit(new CommandLine(new Main()).execute(args)); }
+    public static void main(String[] args) { System.exit(new CommandLine(new Main()).execute(args)); }
 }
