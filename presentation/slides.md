@@ -132,6 +132,8 @@ MC-serv : un serveur qui garde des images BMP, partagé entre plusieurs clients,
 </div>
 </div>
 
+<p class="note">Et aussi : <code>LIST</code> lister la banque · <code>DOWNLOAD</code> récupérer l'original · <code>REMOVE</code> supprimer une image</p>
+
 <!--
 [Nicolas] 0:15 → 0:55.
 Un client envoie une image une fois ; ensuite n'importe quel client demande sa mosaïque ou son découpage, avec la grille qu'il veut, sans la renvoyer. Mêmes algorithmes que MC-cli : résultat identique octet pour octet. Plusieurs clients, une seule banque.
