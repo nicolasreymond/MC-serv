@@ -203,3 +203,22 @@ feat/* ──PR──▶ dev ──PR──▶ main
 `main` et `dev` sont protégées : pas de push direct, une pull request avec
 au moins une approbation est obligatoire. Pour livrer une version, on ouvre
 une PR `dev → main`.
+
+## Sources
+
+- **MC-cli (PW1)**, notre travail pratique précédent : lecture/écriture BMP
+  (`BmpImage`) et algorithmes de mosaïque et de découpage, repris côté
+  serveur.
+- **Cours DAI** : le protocole SMS (modèle de la spécification et du
+  découpage en lignes) et les exemples TCP et de concurrence.
+- **IA** : nous avons utilisé Claude (Anthropic), via Claude Code :
+  - comme assistant de développement et relecteur pour le client
+    (`TileClient`, `ClientCommand`) ;
+  - pour écrire une partie serveur des commandes `MOSAIC`/`SPLIT` ;
+  - pour le travail fait en bonus : l'image Docker multi-architecture
+    (amd64 et arm64) et sa publication automatique sur GHCR avec GitHub
+    Actions ;
+  - pour relire la spécification et le README.
+
+  Tout le code généré a été relu, testé et compris par l'équipe, qui en
+  reste responsable.
